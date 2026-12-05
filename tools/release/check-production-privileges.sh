@@ -61,7 +61,7 @@ EMAILER_RUNTIME_DIR="$temporary_root/update-runtime" \
 EMAILER_SECRET_KEY_FILE="$temporary_root/keys/master.key" \
 EMAILER_RELEASE_PUBLIC_KEY_FILE="$temporary_root/release.pub" \
 EMAILER_RELEASES_DIR="$temporary_root/releases" \
-EMAILER_UPDATE_SOURCE_VERSION=1.0.6 \
+EMAILER_UPDATE_SOURCE_VERSION=1.3.13 \
 LOCK_DSN=flock \
 php "$temporary_root/runner/bin/console" emailer:release:install "$temporary_root/output/emailer-next-${EMAILER_REHEARSAL_TARGET_VERSION}.zip" --no-interaction >/dev/null
 
