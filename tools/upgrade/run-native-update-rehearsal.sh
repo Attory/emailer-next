@@ -13,6 +13,7 @@ output_directory="$(realpath "$4")"
 expected_commit="$5"
 source_version="${EMAILER_REHEARSAL_NATIVE_SOURCE:-1.0.6}"
 case "$source_version" in
+    1.3.13) source_commit=963c3050a0ac7c2fa022b761136cf65cc7c7abfb ;;
     1.3.12) source_commit=9c4a718eafabf287c2b9576990885bba838e2a8c ;;
     1.0.5) source_commit=3927f17d73190b9e99861a8e3b34b572226665a1 ;;
     1.3.5) source_commit=467b7b250475bf4715105f9ab59bec447b78c6e8 ;;
@@ -91,7 +92,7 @@ run bash -euc 'set -a; source /rehearsal/runtime.env; set +a; php /tools/tools/u
 rehearsal_user=1000 run bash -euc 'set -a; source /rehearsal/runtime.env; set +a; printf "%s\n%s\n" "Synthetic native recovery passphrase only" "Synthetic native recovery passphrase only" | php /rehearsal/source-releases/${EMAILER_REHEARSAL_NATIVE_SOURCE_ROOT}/bin/console emailer:secrets:export-recovery-key' >> "$log_root/source-fixture.log" 2>&1
 fi
 run php /tools/tools/upgrade/extract-rehearsal-target.php
-if [ "$source_version" = 1.0.5 ] || [ "$source_version" = 1.3.3 ] || [ "$source_version" = 1.3.4 ] || [ "$source_version" = 1.3.5 ] || [ "$source_version" = 1.3.12 ]; then
+if [ "$source_version" = 1.0.5 ] || [ "$source_version" = 1.3.3 ] || [ "$source_version" = 1.3.4 ] || [ "$source_version" = 1.3.5 ] || [ "$source_version" = 1.3.12 ] || [ "$source_version" = 1.3.13 ]; then
     run bash -euc 'set -a; source /rehearsal/updater.env; set +a; php /tools/tools/upgrade/prepare-native-production.php'
     if [ "$source_version" = 1.3.5 ]; then
         run bash -euc 'set -a; source /rehearsal/updater.env; set +a; php /tools/tools/upgrade/seed-published-control-footprint.php' >> "$log_root/preservation.log"

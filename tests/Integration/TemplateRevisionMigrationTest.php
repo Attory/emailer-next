@@ -30,7 +30,7 @@ final class TemplateRevisionMigrationTest extends KernelTestCase
         $connection = DriverManager::getConnection([...$admin->getParams(), 'dbname' => $database]);
         try {
             $configuration = new Configuration();
-            $configuration->addMigrationsDirectory('DoctrineMigrations', \\dirname(__DIR__, 2).'/migrations');
+            $configuration->addMigrationsDirectory('DoctrineMigrations', \dirname(__DIR__, 2).'/migrations');
             $factory = DependencyFactory::fromConnection(new ExistingConfiguration($configuration), new ExistingConnection($connection));
             $factory->getMetadataStorage()->ensureInitialized();
             $migrate = static function (string $version) use ($factory): void {
@@ -56,7 +56,7 @@ final class TemplateRevisionMigrationTest extends KernelTestCase
             $connection->update('email_template', ['published_version_id' => $versions[4]], ['id' => $template]);
             foreach (['draft', 'review', 'approved', 'scheduled', 'sending', 'completed'] as $state) {
                 $id = Identity::uuidV7();
-                $approved = !\\in_array($state, ['draft', 'review'], true);
+                $approved = !\in_array($state, ['draft', 'review'], true);
                 $connection->insert('campaign', [
                     'id' => $id, 'name' => 'Fixture '.$state, 'template_version_id' => $versions[1], 'state' => $state, 'operation_version' => 7,
                     'created_at' => $now, 'updated_at' => $now, 'approved_at' => $approved ? $now : null,

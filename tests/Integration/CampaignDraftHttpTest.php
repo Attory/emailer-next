@@ -109,8 +109,10 @@ final class CampaignDraftHttpTest extends WebTestCase
             $client->request('POST', '/admin/templates/create', $content, server: [...$server, 'HTTP_ACCEPT' => 'application/json']);
             self::assertSame(200, $client->getResponse()->getStatusCode());
             $templateSaved = self::responseArray($client->getResponse()->getContent());
-            self::assertIsString($templateSaved['redirect']);
-            self::assertStringContainsString('return_campaign='.$campaignId, $templateSaved['redirect']);
+            self::assertIsArray($templateSaved['next_editor']);
+            $continuation = $templateSaved['next_editor']['url'] ?? null;
+            self::assertIsString($continuation);
+            self::assertStringContainsString('return_campaign='.$campaignId, $continuation);
             $version = $database->fetchOne('SELECT id FROM template_version');
             self::assertIsString($version);
             $editUrl = '/admin/campaigns/'.$campaignId.'/edit';
@@ -188,7 +190,7 @@ final class CampaignDraftHttpTest extends WebTestCase
             $retry = $realManager->saveDraft($actor, $campaignId, 'Retried campaign draft', $version, 29, $source, [], true);
             self::assertSame($campaignId, $retry['id']);
             self::assertSame(1, $retry['csv_counts']['imported'] ?? null);
-            // A published version remains selectable while a newer template draft is being prepared.
+            // Existing drafts retain their selection while new choices show only the current template.
             $database->beginTransaction();
             try {
                 $templatesService = $services->get(\App\Module\Templates\Application\TemplateManager::class);
@@ -198,7 +200,7 @@ final class CampaignDraftHttpTest extends WebTestCase
                 $templatesService->publish($actor, $templateId, $version); // Explicit, separately identified fixture action.
                 $newVersion = $templatesService->addVersion($actor, $templateId, 'A newer unpublished subject', '', '<p>A newer template draft</p>', 'A newer draft');
                 $choices = $templatesService->campaignOptions($actor);
-                self::assertContains($version, array_column($choices, 'id'));
+                self::assertNotContains($version, array_column($choices, 'id'));
                 self::assertContains($newVersion, array_column($choices, 'id'));
                 $realManager->saveDraft($actor, $campaignId, 'Keep published selection', $version, 29, null, [], true);
                 self::assertSame($version, $database->fetchOne('SELECT published_version_id FROM email_template WHERE id=?', [$templateId]));
