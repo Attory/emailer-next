@@ -48,7 +48,8 @@ final class Phase13OwnerWorkflowHttpTest extends WebTestCase
         $client->submit($crawler->selectButton('Sign in')->form(['login_identifier' => 'owner@example.test', 'password' => $password, 'mfa_code' => '']), [], $server);
         self::assertResponseRedirects('/admin', 303);
         $client->request('GET', '/admin/lists', server: $server);
-        foreach (['View', 'Edit', 'Send to', 'Duplicate', 'Archive'] as $action) {
+        self::assertSelectorExists('table a[href="/admin/lists/'.$list.'"]');
+        foreach (['Send to', 'Duplicate', 'Archive'] as $action) {
             self::assertSelectorTextContains('table', $action);
         }
         $client->request('GET', '/admin/lists/'.$list, server: $server);
