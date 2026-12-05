@@ -10,7 +10,7 @@ if ('1' !== getenv('EMAILER_ISOLATED_REHEARSAL') || 2 !== $argc || !in_array($ar
 $sourceVersion = getenv('EMAILER_REHEARSAL_NATIVE_SOURCE') ?: '1.0.6';
 $sourceName = getenv('EMAILER_REHEARSAL_NATIVE_SOURCE_ROOT') ?: $sourceVersion;
 $converted = '1' === getenv('EMAILER_REHEARSAL_NATIVE_CONVERTED');
-if (!in_array($sourceVersion, ['1.0.5', '1.0.6', '1.1.0', '1.2.1', '1.2.2', '1.3.0', '1.3.1', '1.3.2', '1.3.3', '1.3.4', '1.3.5'], true) || !in_array($sourceName, [$sourceVersion, 'ripe-'.$sourceVersion], true)) {
+if (!in_array($sourceVersion, ['1.0.5', '1.0.6', '1.1.0', '1.2.1', '1.2.2', '1.3.0', '1.3.1', '1.3.2', '1.3.3', '1.3.4', '1.3.5', '1.3.12'], true) || !in_array($sourceName, [$sourceVersion, 'ripe-'.$sourceVersion], true)) {
     throw new RuntimeException('Unsupported isolated native source.');
 }
 require '/tools/vendor/autoload.php';
@@ -99,7 +99,7 @@ if ('1' === getenv('EMAILER_REHEARSAL_NATIVE_LIVE_EVIDENCE')) {
     $state = $controls->status();
     if (is_file('/rehearsal/recovered-source-pause.json')) {
         $pause = App\Module\Release\Application\EditionData::read('/rehearsal/recovered-source-pause.json');
-        if ('emailer-recovered-source-pause-v1' !== ($pause['format'] ?? null) || ($proof['previous_operation_id'] ?? null) !== ($pause['operation'] ?? null) || ('1.3.5' === $sourceVersion ? 'paused' : 'unknown') !== $state['owner']) {
+        if ('emailer-recovered-source-pause-v1' !== ($pause['format'] ?? null) || ($proof['previous_operation_id'] ?? null) !== ($pause['operation'] ?? null) || (in_array($sourceVersion, ['1.3.5', '1.3.12'], true) ? 'paused' : 'unknown') !== $state['owner']) {
             throw new RuntimeException('A legacy source Pause after recovery lost its independent intent.');
         }
     }
@@ -185,7 +185,7 @@ if ('1.0.5' === $sourceVersion && 'after' === $argv[1]) {
 }
 foreach (('1.0.5' === $sourceVersion && 'after' === $argv[1] ? [] : $e['schema']) as $table => $expected) {
     $ddl = $c->fetchAssociative('SHOW CREATE TABLE '.$c->quoteSingleIdentifier($table));
-    if ('after' === $argv[1] && 'campaign' === $table && !in_array($sourceVersion, ['1.3.3', '1.3.4', '1.3.5'], true)) {
+    if ('after' === $argv[1] && 'campaign' === $table && !in_array($sourceVersion, ['1.3.3', '1.3.4', '1.3.5', '1.3.12'], true)) {
         $expected = str_replace('`template_version_id` char(36) NOT NULL,', '`template_version_id` char(36) DEFAULT NULL,', $expected, $changes);
         if (1 !== $changes) {
             throw new RuntimeException('Source campaign nullable migration proof is not exact.');

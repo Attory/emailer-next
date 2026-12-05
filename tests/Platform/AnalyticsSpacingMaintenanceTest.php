@@ -30,8 +30,12 @@ final class AnalyticsSpacingMaintenanceTest extends TestCase
         $document = new \DOMDocument();
         @$document->loadHTML($html);
         $xpath = new \DOMXPath($document);
-        self::assertSame(1, $xpath->query('//div[@class="section-stack"]/form[@method="post"]')->length);
-        self::assertSame(1, $xpath->query('//div[@class="section-stack"]/form/following-sibling::*[1][self::table]')->length);
+        $forms = $xpath->query('//div[@class="section-stack"]/form[@method="post"]');
+        $followingTables = $xpath->query('//div[@class="section-stack"]/form/following-sibling::*[1][self::table]');
+        self::assertInstanceOf(\DOMNodeList::class, $forms);
+        self::assertInstanceOf(\DOMNodeList::class, $followingTables);
+        self::assertSame(1, $forms->length);
+        self::assertSame(1, $followingTables->length);
         self::assertStringContainsString('name="_token" value="synthetic-unused"', $html);
         self::assertStringContainsString('<button>Save policy</button>', $html);
         self::assertStringContainsString('.section-stack>*+*{margin-top:1.5rem}', (string) file_get_contents($root.'/assets/styles/app.css'));
