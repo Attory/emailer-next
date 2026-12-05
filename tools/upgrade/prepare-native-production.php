@@ -5,7 +5,8 @@ declare(strict_types=1);
 if ('1' !== getenv('EMAILER_ISOLATED_REHEARSAL') || !in_array(getenv('EMAILER_REHEARSAL_NATIVE_SOURCE'), ['1.0.5', '1.3.3', '1.3.4', '1.3.5', '1.3.12'], true)) {
     throw new RuntimeException('Explicit native production-shaped fixture required.');
 }
-require '/tools/vendor/autoload.php';
+$source = getenv('EMAILER_REHEARSAL_NATIVE_SOURCE');
+require '1.3.12' === $source ? '/rehearsal/source-releases/1.3.12/vendor/autoload.php' : '/tools/vendor/autoload.php';
 $p = (new Doctrine\DBAL\Tools\DsnParser(['mysql' => 'pdo_mysql']))->parse((string) getenv('DATABASE_URL'));
 if ('database' !== ($p['host'] ?? null) || !str_starts_with($p['dbname'] ?? '', 'ripe106_')) {
     throw new RuntimeException('Production-shaped fixture refuses non-harness database access.');
@@ -22,9 +23,8 @@ if ('1' !== getenv('EMAILER_REHEARSAL_NATIVE_POSTCORE_PAUSE')) {
 } elseif ('1.3.4' !== getenv('EMAILER_REHEARSAL_NATIVE_SOURCE') || 1 !== (int) $db->fetchOne("SELECT accepting_work FROM delivery_runtime WHERE singleton_key='1'")) {
     throw new RuntimeException('Post-core Pause requires the initially enabled signed134 source.');
 }
-if ('1.3.12' === getenv('EMAILER_REHEARSAL_NATIVE_SOURCE')) {
+if ('1.3.12' === $source) {
     // Model the host installer’s root-owned state before using the native updater.
-    require '/rehearsal/source-releases/1.3.12/vendor/autoload.php';
     $id = $db->fetchOne("SELECT installation_uuid FROM installation_state WHERE singleton_key='1'");
     if (!is_string($id)) {
         throw new RuntimeException('Synthetic installation identity is missing.');
