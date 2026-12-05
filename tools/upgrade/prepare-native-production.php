@@ -22,9 +22,10 @@ if ('1' !== getenv('EMAILER_REHEARSAL_NATIVE_POSTCORE_PAUSE')) {
 } elseif ('1.3.4' !== getenv('EMAILER_REHEARSAL_NATIVE_SOURCE') || 1 !== (int) $db->fetchOne("SELECT accepting_work FROM delivery_runtime WHERE singleton_key='1'")) {
     throw new RuntimeException('Post-core Pause requires the initially enabled signed134 source.');
 }
-if ('1.3.12' === getenv('EMAILER_REHEARSAL_NATIVE_SOURCE')) {
+$source = getenv('EMAILER_REHEARSAL_NATIVE_SOURCE');
+if (in_array($source, ['1.3.12', '1.3.13'], true)) {
     // Model the host installer’s root-owned state before using the native updater.
-    require '/rehearsal/source-releases/1.3.12/vendor/autoload.php';
+    require '/rehearsal/source-releases/'.$source.'/vendor/autoload.php';
     $id = $db->fetchOne("SELECT installation_uuid FROM installation_state WHERE singleton_key='1'");
     if (!is_string($id)) {
         throw new RuntimeException('Synthetic installation identity is missing.');
