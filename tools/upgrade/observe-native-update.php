@@ -204,9 +204,12 @@ foreach (('1.0.5' === $sourceVersion && 'after' === $argv[1] ? [] : $e['schema']
         }
     }
     if ($templateRevisionMigration && 'campaign' === $table) {
+        $expected = str_replace('  KEY `fk_campaign_template` (`template_version_id`),'.chr(10), '', $expected);
+        $expected = str_replace('  CONSTRAINT `fk_campaign_approver`', '  KEY `fk_campaign_template_revision` (`template_version_id`),'.chr(10).'  CONSTRAINT `fk_campaign_approver`', $expected);
         $expected = str_replace('CONSTRAINT `fk_campaign_template` FOREIGN KEY (`template_version_id`) REFERENCES `template_version`', 'CONSTRAINT `fk_campaign_template_revision` FOREIGN KEY (`template_version_id`) REFERENCES `campaign_template_revision`', $expected);
     }
     if ($templateRevisionMigration && 'campaign_content_snapshot' === $table) {
+        $expected = str_replace('KEY `fk_campaign_content_version`', 'KEY `fk_campaign_content_revision`', $expected);
         $expected = str_replace('CONSTRAINT `fk_campaign_content_version` FOREIGN KEY (`template_version_id`) REFERENCES `template_version`', 'CONSTRAINT `fk_campaign_content_revision` FOREIGN KEY (`template_version_id`) REFERENCES `campaign_template_revision`', $expected);
     }
     if ($expected !== preg_replace('/ AUTO_INCREMENT=[0-9]+/', '', array_values($ddl)[1])) {
