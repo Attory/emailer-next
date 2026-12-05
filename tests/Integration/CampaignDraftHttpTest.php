@@ -37,10 +37,6 @@ final class CampaignDraftHttpTest extends WebTestCase
         // prior local installation or another test having created that row.
         $database->delete('privacy_policy', ['singleton_key' => '1']);
         $this->preparePhase4State($database);
-        $database->insert('privacy_policy', ['singleton_key' => '1', 'open_tracking' => 0,
-            'click_tracking' => 0, 'rsvp_enabled' => 0, 'operational_retention_days' => 30,
-            'delivery_retention_days' => 90, 'suppression_mode' => 'global',
-            'unsubscribe_footer' => 'Unsubscribe: {{ unsubscribe_url }}']);
         $server = ['HTTPS' => 'on', 'HTTP_HOST' => 'emailer.example.test', 'REMOTE_ADDR' => '198.51.100.77'];
         try {
             $id = Identity::uuidV7();

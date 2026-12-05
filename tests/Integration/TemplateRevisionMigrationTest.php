@@ -24,10 +24,11 @@ final class TemplateRevisionMigrationTest extends KernelTestCase
         self::assertInstanceOf(Connection::class, $baseline);
         $params = $baseline->getParams();
         self::assertSame('database', $params['host']);
-        $admin = DriverManager::getConnection(['driver' => 'pdo_mysql', 'host' => 'database', 'user' => 'root', 'password' => 'local-root-only']);
+        $server = ['driver' => 'pdo_mysql', 'host' => 'database', 'user' => 'root', 'password' => 'local-root-only'];
+        $admin = DriverManager::getConnection($server);
         $database = 'emailer_test_revisions_'.bin2hex(random_bytes(6));
         $admin->executeStatement('CREATE DATABASE `'.$database.'` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin');
-        $connection = DriverManager::getConnection([...$admin->getParams(), 'dbname' => $database]);
+        $connection = DriverManager::getConnection([...$server, 'dbname' => $database]);
         try {
             $configuration = new Configuration();
             $configuration->addMigrationsDirectory('DoctrineMigrations', \dirname(__DIR__, 2).'/migrations');

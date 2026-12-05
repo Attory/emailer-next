@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace App\Tests\Integration;
 
 use App\Module\Backup\Application\BackupEngine;
+use App\Module\Backup\Application\Contract\AutomatedBackupOperations;
 use App\Module\Backup\Application\Contract\ExternalBackupDestination;
 use App\Module\Backup\Infrastructure\BackupReadinessProbe;
+use App\Module\Health\Application\Contract\ScheduledHealthOperations;
 use App\Module\Health\Application\Doctor;
+use App\Module\Housekeeping\Application\Contract\RetentionOperations;
 use App\Module\Housekeeping\Application\Housekeeper;
 use App\Module\Operations\Application\Contract\OperationsPolicyReader;
 use App\Module\Operations\Application\OperationsRunner;
@@ -15,6 +18,8 @@ use App\Shared\Identity;
 use App\Tests\Support\Phase4State;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\Store\FlockStore;
 
 final class Phase8OperationsTest extends KernelTestCase
 {
@@ -146,6 +151,31 @@ final class Phase8OperationsTest extends KernelTestCase
         self::assertContains('backup_recency', $codes());
         $connection->delete('backup_transfer', ['id' => $transfer]);
         self::assertContains('backup_external_recency', $codes());
+        $connection->executeStatement('DELETE FROM operations_run');
+    }
+
+    public function testDueBackupCompletesBeforeTheScheduledDoctorObservation(): void
+    {
+        self::bootKernel();
+        $connection = $this->phase4Service(Connection::class);
+        $this->preparePhase4State($connection);
+        $connection->executeStatement('DELETE FROM operations_run');
+        $policy = self::createStub(OperationsPolicyReader::class);
+        $policy->method('current')->willReturn([
+            'doctor_interval_hours' => 24, 'backup_interval_hours' => 24,
+            'backup_automation_enabled' => 1, 'backup_destination_type' => 'filesystem', 'retention_automation_enabled' => 0,
+        ]);
+        $backup = self::createMock(AutomatedBackupOperations::class);
+        $backup->expects(self::once())->method('createAndTransfer')->with('filesystem')->willReturn(['id' => 'synthetic', 'path' => '/unused', 'sha256' => str_repeat('0', 64), 'bytes' => 1]);
+        $doctor = self::createMock(ScheduledHealthOperations::class);
+        $doctor->expects(self::once())->method('runScheduled')->willReturnCallback(static function () use ($connection): array {
+            self::assertSame('verified_external_copy', $connection->fetchOne("SELECT detail_code FROM operations_run WHERE operation = 'backup' AND status = 'succeeded'"));
+
+            return ['status' => 'healthy'];
+        });
+        $runner = new OperationsRunner($policy, $doctor, self::createStub(RetentionOperations::class), $backup, $connection, new LockFactory(new FlockStore()));
+        self::assertSame(['backup' => 'succeeded:verified_external_copy', 'doctor' => 'succeeded:doctor_healthy'], $runner->runDue());
+        self::assertSame(['scheduler' => 'nothing_due'], $runner->runDue());
         $connection->executeStatement('DELETE FROM operations_run');
     }
 

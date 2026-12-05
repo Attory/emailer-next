@@ -24,7 +24,11 @@ let browser, phase = 'launch';
         await page.locator('[data-template-enhanced=true]').waitFor();
         const field = name => page.locator('[data-template-editor] [name=' + name + ']');
         const save = async () => {
-            await page.locator('[data-template-save]').click();
+            const [response] = await Promise.all([
+                page.waitForResponse(response => response.request().method() === 'POST' && /\/admin\/templates\/.*(?:create|edit)$/.test(new URL(response.url()).pathname)),
+                page.locator('[data-template-save]').click(),
+            ]);
+            assert.equal(response.status(), 200);
             await page.getByRole('status').filter({ hasText: /^Template draft saved\.$/ }).waitFor();
         };
         const original = 'Synthetic template original';
@@ -48,19 +52,25 @@ let browser, phase = 'launch';
         assert.equal(await page.locator('[data-template-publication]').isVisible(), false);
         result.cases.push({ name: phase, status: 'PASS' });
 
-        phase = 'create, replace, copy, and name conflict';
+        phase = 'save a new template';
         await save();
         const originalPath = new URL(page.url()).pathname;
         assert.match(originalPath, /\/admin\/templates\/[a-f0-9-]{36}\/edit$/);
+        result.cases.push({ name: phase, status: 'PASS' });
+        phase = 'save over the current name';
         await field('html_body').fill('<p>Edited body.</p>');
         await save();
         assert.equal(new URL(page.url()).pathname, originalPath);
         assert.equal(await field('html_body').inputValue(), '<p>Edited body.</p>');
+        result.cases.push({ name: phase, status: 'PASS' });
+        phase = 'save under a unique name';
         await field('name').fill(copy);
         await field('html_body').fill('<p>Separate copy.</p>');
         await save();
         const copyPath = new URL(page.url()).pathname;
         assert.notEqual(copyPath, originalPath);
+        result.cases.push({ name: phase, status: 'PASS' });
+        phase = 'reject a conflicting name';
         await field('name').fill(original);
         await field('html_body').fill('<p>Keep the conflicting entry.</p>');
         await page.locator('[data-template-save]').click();
