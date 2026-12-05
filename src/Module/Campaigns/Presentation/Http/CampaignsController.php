@@ -87,11 +87,9 @@ final class CampaignsController extends AbstractController
         try {
             $campaign = $this->campaigns->detail($this->user(), $id);
             $campaign['pending_import'] = $this->pendingImport($request, $id);
-            $ownTest = $this->isGranted('ROLE_OPERATOR') ? $this->campaigns->latestOwnTest($this->user(), $id) : null;
-            $campaign['own_test'] = $ownTest;
-            $campaign['test_actor_id'] = $this->user()->id();
-            $campaign['test_request_id'] = null !== $ownTest && !$ownTest['terminal'] ? $ownTest['id'] : \App\Shared\Identity::uuidV7();
-            $campaign['test_destination'] = $this->isGranted('ROLE_OPERATOR') ? (new \App\Shared\EmailAddress($this->user()->loginIdentifier()))->canonical : '';
+            if ($this->isGranted('ROLE_OPERATOR')) {
+                $campaign += $this->campaigns->testFormState($this->user(), $id);
+            }
 
             return $this->render('admin/campaign.html.twig', ['campaign' => $campaign, 'confirmation_expires_at' => $this->reauthentication->expiresAt($request->getSession(), 'campaign_approval')]);
         } catch (\Throwable) {
