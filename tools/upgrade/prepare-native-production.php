@@ -22,6 +22,15 @@ if ('1' !== getenv('EMAILER_REHEARSAL_NATIVE_POSTCORE_PAUSE')) {
 } elseif ('1.3.4' !== getenv('EMAILER_REHEARSAL_NATIVE_SOURCE') || 1 !== (int) $db->fetchOne("SELECT accepting_work FROM delivery_runtime WHERE singleton_key='1'")) {
     throw new RuntimeException('Post-core Pause requires the initially enabled signed134 source.');
 }
+if ('1.3.12' === getenv('EMAILER_REHEARSAL_NATIVE_SOURCE')) {
+    // Model the host installer’s root-owned state before using the native updater.
+    require '/rehearsal/source-releases/1.3.12/vendor/autoload.php';
+    $id = $db->fetchOne("SELECT installation_uuid FROM installation_state WHERE singleton_key='1'");
+    if (!is_string($id)) {
+        throw new RuntimeException('Synthetic installation identity is missing.');
+    }
+    (new App\Shared\DeliveryControlFiles('/rehearsal/private', $id))->prepare(1000, 1000, 'paused');
+}
 $failed = (new Symfony\Component\Messenger\Transport\Serialization\PhpSerializer())->encode(new Symfony\Component\Messenger\Envelope(new App\Module\Delivery\Application\Message\DeliverCampaignRecipient('01990606-0000-7000-8000-000000000010', 3)));
 $db->insert('messenger_messages', ['body' => $failed['body'], 'headers' => json_encode($failed['headers'] ?? [], JSON_THROW_ON_ERROR), 'queue_name' => 'failed', 'created_at' => '2026-01-01 00:00:00', 'available_at' => '2026-01-01 00:00:00', 'delivered_at' => null]);
 // No worker or scheduler process was started by the source setup fixture. Do

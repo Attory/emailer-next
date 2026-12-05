@@ -240,7 +240,10 @@ final class Phase4AccessTest extends WebTestCase
             '/admin/settings/mail/update',
         ];
         foreach ($mutations as $path) {
-            $client->request('POST', $path, server: $server);
+            $postServer = str_ends_with($path, '/test') && str_starts_with($path, '/admin/campaigns/')
+                ? [...$server, 'HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']
+                : $server;
+            $client->request('POST', $path, server: $postServer);
             self::assertResponseStatusCodeSame(400, $path);
             $client->request('GET', $path, server: $server);
             if ('/admin/reauthenticate' === $path) {
