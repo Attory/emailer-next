@@ -8,7 +8,7 @@ if ('1' !== getenv('EMAILER_ISOLATED_REHEARSAL')) {
     throw new RuntimeException('Owner acceptance is isolated-only.');
 }
 $version = $argv[1] ?? 'ripe-'.$targetVersion;
-if (!in_array($version, ['1.0.5', '1.0.6', '1.1.0', '1.2.1', '1.2.2', '1.3.0', '1.3.1', '1.3.2', '1.3.3', '1.3.4', '1.3.5', '1.3.6', $targetVersion, 'ripe-'.$targetVersion], true)) {
+if (!in_array($version, ['1.0.5', '1.0.6', '1.1.0', '1.2.1', '1.2.2', '1.3.0', '1.3.1', '1.3.2', '1.3.3', '1.3.4', '1.3.5', '1.3.6', '1.3.12', $targetVersion, 'ripe-'.$targetVersion], true)) {
     throw new RuntimeException('Unsupported isolated Owner acceptance version.');
 }
 require '/rehearsal/source-releases/'.$version.'/vendor/autoload.php';
