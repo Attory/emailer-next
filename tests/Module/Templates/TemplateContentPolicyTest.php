@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Module\Templates;
 
 use App\Module\Templates\Application\TemplateContentPolicy;
+use App\Shared\RecipientGreeting;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -55,6 +56,30 @@ final class TemplateContentPolicyTest extends TestCase
         self::assertSame('<p>Synthetic / &lt;unsafe&gt;</p>', $policy->renderHtml($html, ['recipient.first_name' => 'Synthetic', 'recipient.display_name' => '<unsafe>']));
     }
 
+    public function testPresentationAndGreetingSurviveTwoSaves(): void
+    {
+        $policy = new TemplateContentPolicy();
+        $input = '<table role="presentation" width="100%" cellpadding="0"><tr><td bgcolor="#0b5bc4" style="color:#ffffff; padding:15px 28px; position:fixed"><a href="https://example.test/join" style="display:inline-block; text-decoration:none">{{ recipient.greeting }}</a></td></tr></table><p><a href="{{ unsubscribe_url }}">Unsubscribe</a></p>';
+        $once = $policy->prepare('Welcome', '', $input, 'Invitation');
+        $twice = $policy->prepare('Welcome', '', $once['html'], 'Invitation');
+        self::assertSame($once, $twice);
+        self::assertStringContainsString('bgcolor="#0b5bc4"', $once['html']);
+        self::assertStringContainsString('padding:15px 28px', $once['html']);
+        self::assertStringNotContainsString('position:', $once['html']);
+        self::assertStringContainsString('role="presentation"', $once['html']);
+        foreach (['Alex' => 'Hello, Alex!', '' => 'Hello!', '$1{{ recipient.display_name }}' => 'Hello, $1{{ recipient.display_name }}!'] as $name => $expected) {
+            $html = $policy->renderHtml($once['html'], ['recipient.greeting' => RecipientGreeting::english($name), 'unsubscribe_url' => 'https://example.test/unsubscribe']);
+            self::assertStringContainsString($expected, $html);
+            self::assertSame(1, substr_count($html, 'https://example.test/unsubscribe'));
+        }
+    }
+
+    public function testZeroSizeUnsubscribeLosesItsInvisibleStyling(): void
+    {
+        $prepared = (new TemplateContentPolicy())->prepare('Subject', '', '<p><a href="{{ unsubscribe_url }}" style="font-size:0; line-height:0">Unsubscribe</a></p>', 'Text');
+        self::assertStringNotContainsString('style=', $prepared['html']);
+    }
+
     #[DataProvider('unsafeTemplates')]
     public function testUnsafeTemplateConstructsAreRejected(string $subject, string $html): void
     {
@@ -66,6 +91,8 @@ final class TemplateContentPolicyTest extends TestCase
     /** @return iterable<string, array{string, string}> */
     public static function unsafeTemplates(): iterable
     {
+        yield 'concealed nested label' => ['Subject', '<p><a href="{{ unsubscribe_url }}"><span style="color:#ffffff">Unsubscribe</span></a></p>'];
+        yield 'invisible unsubscribe' => ['Subject', '<table><tr><td bgcolor="#fff"><a href="{{ unsubscribe_url }}" style="color:#ffffff">Unsubscribe</a></td></tr></table>'];
         yield 'header injection' => ["Subject\r\nBcc: attacker@example.test", '<p>Text</p>'];
         yield 'unknown merge field' => ['Subject', '<p>{{ contact.email }}</p>'];
         yield 'twig expression' => ['Subject', '<p>{% if true %}Text{% endif %}</p>'];

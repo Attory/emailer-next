@@ -11,6 +11,7 @@ use App\Module\Identity\Application\Contract\AdministrativeActor;
 use App\Module\Identity\Application\Contract\AdministrativeAuthorization;
 use App\Module\Templates\Application\Contract\CampaignTemplatePreparation;
 use App\Shared\Identity;
+use App\Shared\TemplateFields;
 use Doctrine\DBAL\Connection;
 
 final readonly class TemplateManager implements CampaignTemplatePreparation
@@ -19,6 +20,7 @@ final readonly class TemplateManager implements CampaignTemplatePreparation
         'contact.first_name' => 'Alex',
         'contact.display_name' => 'Alex Example',
         'recipient.first_name' => 'Alex',
+        'recipient.greeting' => 'Hello, Alex!',
         'recipient.display_name' => 'Alex Example',
         'campaign.name' => 'Synthetic campaign',
         'unsubscribe_url' => 'https://example.test/r/synthetic/unsubscribe',
@@ -239,11 +241,7 @@ final readonly class TemplateManager implements CampaignTemplatePreparation
 
     private function renderText(string $value): string
     {
-        foreach (self::SYNTHETIC as $field => $replacement) {
-            $value = preg_replace('/\{\{\s*'.preg_quote($field, '/').'\s*\}\}/', $replacement, $value) ?? $value;
-        }
-
-        return $value;
+        return TemplateFields::render($value, self::SYNTHETIC, false);
     }
 
     private function name(string $name): string

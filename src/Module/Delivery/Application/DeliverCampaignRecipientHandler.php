@@ -18,6 +18,8 @@ use App\Module\Delivery\Application\Message\DeliverCampaignRecipient;
 use App\Module\RecipientActions\Application\Contract\RecipientUnsubscribeLinks;
 use App\Module\Suppression\Application\Contract\SuppressionLookup;
 use App\Shared\Identity;
+use App\Shared\RecipientGreeting;
+use App\Shared\TemplateFields;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
@@ -227,6 +229,7 @@ final readonly class DeliverCampaignRecipientHandler
         }
         $values = ['contact.first_name' => \is_string($firstName) ? $firstName : '', 'contact.display_name' => \is_string($displayName) ? $displayName : '', 'campaign.name' => $this->stringValue($row['name']), 'unsubscribe_url' => $unsubscribeUrl, 'view_in_browser_url' => $links['view'], 'rsvp_url' => $rsvpUrl];
         $values['recipient.first_name'] = $values['contact.first_name'];
+        $values['recipient.greeting'] = RecipientGreeting::english($values['contact.first_name']);
         $values['recipient.display_name'] = $values['contact.display_name'];
         $subject = $this->render($this->stringValue($row['subject']), $values, false);
         $html = $this->render($this->stringValue($row['html_body']), $values, true);
@@ -249,10 +252,7 @@ final readonly class DeliverCampaignRecipientHandler
             $html .= '<img src="'.htmlspecialchars($links['open'], ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8').'" width="1" height="1" alt="">';
         }
         $footer = $this->stringValue($row['unsubscribe_footer']);
-        if (1 !== preg_match('/\{\{\s*unsubscribe_url\s*\}\}/', $this->stringValue($row['html_body']))) {
-            $html .= '<p>'.htmlspecialchars($footer, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8').' <a href="'.htmlspecialchars($unsubscribeUrl, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8').'">Unsubscribe</a></p>';
-        }
-        $text .= "\n\n".$footer."\nUnsubscribe: ".$unsubscribeUrl;
+        [$html, $text] = DeliveryFooter::append($this->stringValue($row['html_body']), $html, $text, $footer, $unsubscribeUrl);
 
         return new OutboundMessage($email, $this->stringValue($row['sender_address']), $this->stringValue($row['sender_name']), \is_string($row['reply_to_address']) ? $row['reply_to_address'] : null, $subject, $html, $text, $this->stringValue($row['message_id']), $unsubscribeUrl, 1 === $this->intValue($row['one_click_dkim_confirmed']));
     }
@@ -260,12 +260,7 @@ final readonly class DeliverCampaignRecipientHandler
     /** @param array<string, string> $values */
     private function render(string $body, array $values, bool $html): string
     {
-        foreach ($values as $field => $value) {
-            $replacement = $html ? htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8') : $value;
-            $body = preg_replace('/\{\{\s*'.preg_quote($field, '/').'\s*\}\}/', $replacement, $body) ?? $body;
-        }
-
-        return $body;
+        return TemplateFields::render($body, $values, $html);
     }
 
     private function finishAccepted(string $recipientId, string $attemptId, string $reference): void
