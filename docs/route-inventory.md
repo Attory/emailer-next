@@ -138,7 +138,8 @@ URL while storing the bytes outside immutable releases. The route accepts only
 | `GET/POST /exports/*` | Administrator | Authorized private generation/download; formula neutralisation | 5 |
 | `GET/POST /suppressions/*` | Operator | Global and idempotent; removal policy requires elevated review | 5 |
 | `GET/POST/PATCH/DELETE /templates/*` | Operator | Publish/archive transitions; permanent delete Owner-only | 5 |
-| `GET/POST /templates/*/preview` | Operator | Synthetic data only | 5 |
+| `GET /admin/templates/versions/{versionId}/preview` | Operator | Synthetic data only | 5 |
+| `POST /admin/templates/preview-draft` | Operator plus CSRF | Synthetic render of submitted fields with no persistence | Ripe maintenance |
 | `POST /templates/*/test` | Operator | Approved test destination and fake-only outside production | 5/6 |
 | `GET/POST/PATCH /campaigns/*` | Operator | Draft construction; selected inputs are explicit | 6 |
 | `POST /campaigns/*/review` | Operator | Valid state transition only | 6 |

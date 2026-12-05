@@ -1,7 +1,8 @@
-<form method="post" enctype="multipart/form-data" action="{{ editor.action }}" class="template-editor" data-template-editor data-editor-key="{{ editor.key }}" data-editor-account="{{ editor.actor }}" data-editor-unsaved="{{ editor.unsaved ? 'true' : 'false' }}" data-selected-asset="{{ editor.selected_asset }}" data-gallery-url="{{ path('admin_template_assets') }}">
+<form method="post" rel="noopener" enctype="multipart/form-data" action="{{ editor.action }}" class="template-editor" data-template-editor data-editor-key="{{ editor.key }}" data-editor-account="{{ editor.actor }}" data-editor-unsaved="{{ editor.unsaved ? 'true' : 'false' }}" data-selected-asset="{{ editor.selected_asset }}" data-gallery-url="{{ path('admin_template_assets') }}">
     {% set return_campaign = app.request.request.get('return_campaign', app.request.query.get('return_campaign', '')) %}
     {% if return_campaign matches '/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/' %}<input type="hidden" name="return_campaign" value="{{ return_campaign }}">{% endif %}
     <input type="hidden" name="_token" value="{{ csrf_token(editor.csrf_purpose) }}">
+    <input type="hidden" name="_preview_token" value="{{ csrf_token('template-preview') }}">
     <input type="hidden" name="_asset_token" value="{{ csrf_token('template-asset-upload') }}">
     <input type="hidden" name="_editor_kind" value="{{ editor.kind }}">
     <input type="hidden" name="_editor_id" value="{{ editor.id }}">
@@ -12,11 +13,13 @@
     </section>
     <p class="alert" role="alert" data-template-error{% if not editor.error %} hidden{% endif %}>{{ editor.error }}</p>
     <p class="alert success" role="status" aria-live="polite" data-template-notice{% if not editor.notice %} hidden{% endif %}>{{ editor.notice }}</p>
-    <p class="field-hint" data-template-draft-status aria-live="polite">Saving here creates an unpublished draft. Publication is a separate action.</p>
-    <div class="actions template-editor-save-actions"><button type="submit" data-template-save>Save template draft</button></div>
+    <p class="field-hint" data-template-draft-status aria-live="polite">Use the same name to replace this draft, or enter a new name to save a copy.</p>
+    <div class="actions template-editor-save-actions"><button type="submit" data-template-save>Save template draft</button>
+        <button type="submit" class="secondary" data-template-preview formaction="{{ path('admin_template_preview_draft') }}" formtarget="_blank" formenctype="application/x-www-form-urlencoded" formnovalidate>Preview</button>
+    </div>
     <fieldset data-template-fields>
         <legend>Template draft</legend>
-        {% if editor.kind != 'version' %}<label>Name <input name="name" value="{{ editor.values.name }}" maxlength="160" required></label>{% endif %}
+        <label>Name <input name="name" value="{{ editor.values.name }}" maxlength="160" required></label>
         <label>Subject <input name="subject" value="{{ editor.values.subject }}" maxlength="200" required></label>
         <label>Preheader <input name="preheader" value="{{ editor.values.preheader }}" maxlength="200"></label>
         <div class="template-html-import"><label>Import an HTML file <input type="file" accept="text/html,.html,.htm" data-template-import-file></label><button type="button" class="secondary" data-template-import>Import HTML into this draft</button><p class="field-hint">UTF-8 HTML up to 200 KB. Import replaces only the HTML field after confirmation; your name, subject, preheader and plain text are kept. It does not save or publish.</p></div>
@@ -32,7 +35,6 @@
         {% endfor %}
         <p>Example greeting: <code>{{ '<p>Hello {{ recipient.first_name }},</p>' }}</code></p>
         <p>In HTML, URL placeholders must be complete link addresses: <code>{{ '<a href="{{ unsubscribe_url }}">Unsubscribe</a>' }}</code>. In Plain text, insert the URL placeholder itself. The buttons use the correct format for the chosen field. RSVP must also be enabled before approval.</p>
-        <p>Click <strong>Save template draft</strong> above the fields to save. Publication is a separate action on the saved template’s Versions page.</p>
     </aside>
     <section class="panel template-image-library" aria-label="Saved image gallery">
         <div class="section-header"><h2>Images</h2><button type="button" class="secondary" data-template-refresh>Refresh gallery</button></div>
@@ -71,4 +73,10 @@
         <label>Copy this text <textarea readonly rows="4" data-template-copy-value></textarea></label>
         <button type="button" data-template-copy-close>Close</button>
     </dialog>
+</form>
+
+<form method="post" data-template-publication{% if template is defined and not template.published_at %} action="{{ path('admin_template_publish', {id: template.id, versionId: template.version_id}) }}"{% else %} hidden{% endif %}>
+    <input type="hidden" name="_token" value="{{ template is defined ? csrf_token('template-publish-' ~ template.version_id) : '' }}">
+    {% if return_campaign matches '/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/' %}<input type="hidden" name="return_campaign" value="{{ return_campaign }}">{% endif %}
+    <button type="submit" class="secondary">Publish saved draft</button>
 </form>

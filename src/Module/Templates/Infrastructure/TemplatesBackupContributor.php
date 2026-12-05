@@ -14,7 +14,7 @@ final readonly class TemplatesBackupContributor implements BackupContributor
 
     public function tables(): array
     {
-        return ['email_template', 'template_version', 'template_asset'];
+        return ['email_template', 'template_version', 'campaign_template_revision', 'template_asset'];
     }
 
     public function assetRoots(): array

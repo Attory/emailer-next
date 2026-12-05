@@ -390,3 +390,15 @@ The root updater publishes an installation-bound access-repair receipt before mo
 Ripe High keeps the existing 30-minute inactivity and 12-hour absolute limits. Ripe Normal has neither automatic limit. Explicit sign-out, revocation and credential/security invalidation remain effective. Browser closure still follows the existing session-cookie behavior. No timeout setting or schema migration is added.
 
 When a background poll loses authentication, sign in using the notice link in another tab, then return to the unchanged editor. Campaign fields and selected CSV remain in that tab; choose Refresh security check before saving. Template editor recovery continues to use its existing per-tab recovery copy. An authentication expiry is not a delivery fault; do not change SMTP, resume delivery or retry failed work to fix it.
+
+
+### Template drafts and campaign content
+
+Reusable templates expose one editable draft per unique name. Their latest
+saved draft and separately published revision are immutable. A campaign
+selection retains the exact revision ID and bytes in campaign revision storage.
+The approval snapshot continues to control scheduled and production content.
+Replacing or publishing a reusable draft does not rewrite campaign selections,
+increment campaign revisions, or change test and approval records. Selecting
+different content explicitly in the campaign editor still invalidates the
+previous test through the existing campaign revision check.

@@ -26,8 +26,8 @@
 </fieldset>
 {% endif %}
 <label>Saved template <select name="template_version"><option value="">Choose a template later</option>
-{% if campaign and campaign.template_version_id and campaign.template_version_id not in options.templates|column('id') %}<option value="{{ campaign.template_version_id }}"{% if values.template_version == campaign.template_version_id %} selected{% endif %}>{{ campaign.template_name }} · version {{ campaign.template_version }} (currently selected)</option>{% endif %}
-{% for template in options.templates %}<option value="{{ template.id }}"{% if template.id == values.template_version|default(selected_template|default('')) %} selected{% endif %}>{{ template.name }} · version {{ template.version_number }}{% if template.published_at is defined and not template.published_at %} (template draft){% endif %}</option>{% endfor %}</select></label>
+{% if campaign and campaign.template_version_id and campaign.template_version_id not in options.templates|column('id') %}<option value="{{ campaign.template_version_id }}"{% if values.template_version == campaign.template_version_id %} selected{% endif %}>{{ campaign.template_name }} (saved campaign selection)</option>{% endif %}
+{% for template in options.templates %}<option value="{{ template.id }}"{% if template.id == values.template_version|default(selected_template|default('')) %} selected{% endif %}>{{ template.name }}{% if template.published_at is defined and not template.published_at %} (template draft){% endif %}</option>{% endfor %}</select></label>
 <a href="{{ campaign ? path('admin_templates', {return_campaign: campaign.id}) : path('admin_templates') }}" data-campaign-templates>or create new Template</a>
 <button type="button" class="secondary" data-campaign-refresh-choices>Refresh template choices</button>
 <p class="field-hint" role="status" aria-live="polite" data-campaign-choice-status></p>

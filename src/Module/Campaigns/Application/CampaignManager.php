@@ -87,7 +87,7 @@ final readonly class CampaignManager implements Contract\CampaignUpdateStatus
     {
         $this->authorization->assertAtLeastRank($actor, AdministrativeAccessLevel::Auditor, 'campaign.view');
         $this->uuid($id);
-        $row = $this->connection->fetchAssociative('SELECT c.*, COALESCE(a.recipient_count, (SELECT COUNT(*) FROM campaign_audience_recipient ar WHERE ar.campaign_id = c.id)) recipient_count, a.audience_sha256, t.name template_name, v.version_number template_version, v.published_at template_published_at, t.status template_status, s.open_tracking snapshot_open_tracking, s.click_tracking snapshot_click_tracking, s.rsvp_enabled snapshot_rsvp_enabled, s.rsvp_repeat_policy snapshot_rsvp_repeat_policy, s.subject snapshot_subject, s.sender_name snapshot_sender_name, s.sender_address snapshot_sender_address, s.reply_to_address snapshot_reply_to_address, s.one_click_dkim_confirmed snapshot_one_click_dkim_confirmed, a.recipient_count snapshot_recipient_count FROM campaign c LEFT JOIN template_version v ON v.id = c.template_version_id LEFT JOIN email_template t ON t.id = v.template_id LEFT JOIN campaign_audience_snapshot a ON a.campaign_id = c.id LEFT JOIN campaign_content_snapshot s ON s.campaign_id = c.id WHERE c.id = ?', [$id]);
+        $row = $this->connection->fetchAssociative('SELECT c.*, COALESCE(a.recipient_count, (SELECT COUNT(*) FROM campaign_audience_recipient ar WHERE ar.campaign_id = c.id)) recipient_count, a.audience_sha256, t.name template_name, v.version_number template_version, v.published_at template_published_at, t.status template_status, s.open_tracking snapshot_open_tracking, s.click_tracking snapshot_click_tracking, s.rsvp_enabled snapshot_rsvp_enabled, s.rsvp_repeat_policy snapshot_rsvp_repeat_policy, s.subject snapshot_subject, s.sender_name snapshot_sender_name, s.sender_address snapshot_sender_address, s.reply_to_address snapshot_reply_to_address, s.one_click_dkim_confirmed snapshot_one_click_dkim_confirmed, a.recipient_count snapshot_recipient_count FROM campaign c LEFT JOIN campaign_template_revision v ON v.id = c.template_version_id LEFT JOIN email_template t ON t.id = v.template_id LEFT JOIN campaign_audience_snapshot a ON a.campaign_id = c.id LEFT JOIN campaign_content_snapshot s ON s.campaign_id = c.id WHERE c.id = ?', [$id]);
         if (false === $row) {
             throw new \InvalidArgumentException('Campaign is unavailable.');
         }
@@ -227,8 +227,10 @@ final readonly class CampaignManager implements Contract\CampaignUpdateStatus
             }
             if ($versionId !== $draft['template_version_id']) {
                 $this->preparation->publishForDraft($actor, $versionId);
+                $this->preparation->retainForCampaign($versionId);
+            } else {
+                $this->templates->get($versionId, retained: true);
             }
-            $this->templates->get($versionId);
             if ('campaign_owned' === $draft['audience_model']) {
                 if ([] !== $listIds) {
                     throw new \DomainException('Campaign-owned recipients cannot be replaced with reusable lists.');
@@ -261,11 +263,12 @@ final readonly class CampaignManager implements Contract\CampaignUpdateStatus
         if ('' === $name || 160 < mb_strlen($name) || 1 === preg_match('/[\x00-\x1F\x7F]/', $name)) {
             throw new \InvalidArgumentException('Campaign name is invalid.');
         }
-        $template = $this->templates->get($templateVersionId);
         $listIds = array_values(array_unique($listIds));
         $this->audiences->snapshot($listIds);
         $id = Identity::uuidV7();
         $this->connection->transactional(function () use ($actor, $id, $name, $templateVersionId, $listIds): void {
+            $this->templates->get($templateVersionId);
+            $this->preparation->retainForCampaign($templateVersionId);
             $now = Identity::now();
             $this->connection->insert('campaign', ['id' => $id, 'name' => $name, 'template_version_id' => $templateVersionId, 'state' => 'draft', 'scheduled_at' => null, 'approved_at' => null, 'approved_by' => null, 'approval_waived_test' => 0, 'rsvp_enabled' => 0, 'operation_version' => 1, 'created_by' => $actor->id(), 'created_at' => $now, 'updated_at' => $now]);
             foreach ($listIds as $listId) {
@@ -349,19 +352,25 @@ final readonly class CampaignManager implements Contract\CampaignUpdateStatus
         return $this->connection->transactional(function () use ($actor, $id, $name, $version, $rate, $csvPath, $listIds, $campaignOwned, $csvMode, $csvMapping): array {
             $now = Identity::now();
             if (null === $id) {
+                if ('' !== $version) {
+                    $this->preparation->retainForCampaign($version);
+                }
                 $id = Identity::uuidV7();
                 $row = ['id' => $id, 'name' => $name, 'template_version_id' => '' === $version ? null : $version, 'state' => 'draft', 'operation_version' => 1, 'created_by' => $actor->id(), 'created_at' => $now, 'updated_at' => $now, 'messages_per_minute' => $rate];
                 $row['audience_model'] = $campaignOwned ? 'campaign_owned' : 'list';
                 $this->connection->insert('campaign', $row);
             } else {
                 $this->uuid($id);
-                $state = $this->connection->fetchOne('SELECT state FROM campaign WHERE id = ? FOR UPDATE', [$id]);
-                if (!\in_array($state, ['draft', 'review'], true) || false !== $this->connection->fetchOne('SELECT 1 FROM campaign_content_snapshot WHERE campaign_id = ?', [$id])) {
+                $current = $this->connection->fetchAssociative('SELECT state, template_version_id FROM campaign WHERE id = ? FOR UPDATE', [$id]);
+                if (false === $current || !\in_array($current['state'], ['draft', 'review'], true) || false !== $this->connection->fetchOne('SELECT 1 FROM campaign_content_snapshot WHERE campaign_id = ?', [$id])) {
                     throw new \DomainException('Only unapproved campaign drafts can be changed. The saved campaign is unchanged.');
                 }
                 $storedModel = $this->connection->fetchOne('SELECT audience_model FROM campaign WHERE id = ?', [$id]);
                 if (($campaignOwned ? 'campaign_owned' : 'list') !== $storedModel) {
                     throw new \DomainException('Keep this campaign’s existing recipient type. Its audience provenance cannot be changed.');
+                }
+                if ('' !== $version && $version !== $current['template_version_id']) {
+                    $this->preparation->retainForCampaign($version);
                 }
                 $this->connection->update('campaign', ['name' => $name, 'template_version_id' => '' === $version ? null : $version, 'messages_per_minute' => $rate, 'state' => 'draft', 'updated_at' => $now], ['id' => $id]);
                 $this->connection->executeStatement('UPDATE campaign SET operation_version = operation_version + 1 WHERE id = ?', [$id]);
@@ -404,7 +413,7 @@ final readonly class CampaignManager implements Contract\CampaignUpdateStatus
             if (false === $draft || '' === trim(\is_string($draft['name']) ? $draft['name'] : '') || !\is_string($draft['template_version_id'])) {
                 throw new \DomainException('Add a campaign name and select a published template before review.');
             }
-            $this->templates->get($draft['template_version_id']);
+            $this->templates->get($draft['template_version_id'], retained: true);
             $detail = $this->detail($actor, $id);
             $review = $detail['review'];
             if (!\is_array($review) || !is_numeric($review['eligible_count'] ?? null) || (int) $review['eligible_count'] < 1) {
@@ -467,7 +476,7 @@ final readonly class CampaignManager implements Contract\CampaignUpdateStatus
             if (!\is_string($campaign['template_version_id'])) {
                 throw new \DomainException('Select a published template before sending a test.');
             }
-            $this->templates->get($campaign['template_version_id']);
+            $this->templates->get($campaign['template_version_id'], retained: true);
             $this->connection->insert('campaign_test_delivery', ['id' => $id, 'campaign_id' => $campaignId, 'draft_version' => $this->intValue($campaign['operation_version']), 'requested_by' => $actor->id(), 'recipient_address' => $address->canonical, 'state' => 'pending', 'failure_class' => null, 'requested_at' => Identity::now(), 'accepted_at' => null]);
             $this->audit->append(new AuditRecord($actor->id(), 'campaign.test.queued', $campaignId, 'success'));
             $created = true;
@@ -547,7 +556,7 @@ final readonly class CampaignManager implements Contract\CampaignUpdateStatus
             if (!$waiveTest && false === $this->connection->fetchOne("SELECT 1 FROM campaign_test_delivery WHERE campaign_id = ? AND state = 'accepted' AND draft_version = ?", [$id, $campaign['operation_version']])) {
                 throw new \DomainException('An accepted campaign test is required before approval.');
             }
-            $template = $this->templates->get($campaign['template_version_id']);
+            $template = $this->templates->get($campaign['template_version_id'], retained: true);
             $storedListIds = $this->connection->fetchFirstColumn('SELECT list_id FROM campaign_list_selection WHERE campaign_id = ? ORDER BY list_id', [$id]);
             $listIds = [];
             foreach ($storedListIds as $storedListId) {

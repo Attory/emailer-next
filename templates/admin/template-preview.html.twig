@@ -1,3 +1,3 @@
 {% extends 'admin/layout.html.twig' %}
 {% block title %}Synthetic template preview — Emailer Next{% endblock %}
-{% block admin_body %}<h1>[SYNTHETIC PREVIEW] {{ preview.subject }}</h1><p>{{ preview.preheader }}</p><section data-email-canvas aria-label="Sanitized synthetic HTML preview">{{ preview.html_body|raw }}</section><h2>Plain text</h2><pre>{{ preview.text_body }}</pre><p>No contact record or live recipient data was used.</p>{% endblock %}
+{% block admin_body %}{% if error is defined %}<h1>Template preview</h1><p class="alert" role="alert">{{ error }}</p>{% else %}<h1>[SYNTHETIC PREVIEW] {{ preview.subject }}</h1><p>{{ preview.preheader }}</p><section data-email-canvas aria-label="Sanitized synthetic HTML preview">{{ preview.html_body|raw }}</section><h2>Plain text</h2><pre>{{ preview.text_body }}</pre><p>No contact record or live recipient data was used.</p>{% endif %}{% endblock %}

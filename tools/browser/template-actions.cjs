@@ -12,8 +12,9 @@ let browser, phase = 'launch';
         if (config.port) args.push('--host-resolver-rules=MAP ' + new URL(config.url).hostname + ' 127.0.0.1:' + config.port);
         if (config.spki) args.push('--ignore-certificate-errors-spki-list=' + config.spki);
         browser = await chromium.launch({ executablePath: process.env.EMAILER_CHROMIUM_EXECUTABLE, headless: true, args });
-        const page = await browser.newPage({ viewport: { width: 1366, height: 900 } });
-        phase = 'login and create draft';
+        const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+        const page = await context.newPage();
+        phase = 'login and open the template editor';
         await page.goto(config.url + '/login');
         await page.locator('[name=login_identifier]').fill(credentials.email);
         await page.locator('[name=password]').fill(credentials.password);
@@ -21,48 +22,72 @@ let browser, phase = 'launch';
         await page.waitForURL('**/admin');
         await page.goto(config.url + '/admin/templates');
         await page.locator('[data-template-enhanced=true]').waitFor();
-        for (const [name, value] of Object.entries({ name: 'Synthetic action layout', subject: 'Synthetic subject', html_body: '<p>Synthetic content.</p>', text_body: 'Synthetic content.' })) {
-            await page.locator('[data-template-editor] [name=' + name + ']').fill(value);
-        }
+        const field = name => page.locator('[data-template-editor] [name=' + name + ']');
+        const save = async () => {
+            await page.locator('[data-template-save]').click();
+            await page.getByRole('status').filter({ hasText: /^Template draft saved\.$/ }).waitFor();
+        };
+        const original = 'Synthetic template original';
+        const copy = 'Synthetic template copy';
+        await field('name').fill(original);
+        await field('subject').fill('Synthetic subject');
+        const html = '<p>Unsaved {{ recipient.first_name }}.</p><script>window.syntheticExecuted = true</script>';
+        await field('html_body').fill(html);
+
+        phase = 'unsaved synthetic preview in a separate tab';
+        const editorUrl = page.url();
+        const [preview] = await Promise.all([context.waitForEvent('page'), page.getByRole('button', { name: 'Preview', exact: true }).click()]);
+        await preview.waitForLoadState();
+        assert.equal(await preview.locator('[data-email-canvas]').innerText(), 'Unsaved Alex.');
+        assert.equal(await preview.locator('[data-email-canvas] script').count(), 0);
+        assert.equal(await preview.evaluate(() => window.opener), null);
+        await preview.close();
+        assert.equal(page.url(), editorUrl);
+        assert.equal(await field('html_body').inputValue(), html);
+        assert.equal(await page.locator('[data-template-list]').getByText(original, { exact: true }).count(), 0);
+        assert.equal(await page.locator('[data-template-publication]').isVisible(), false);
+        result.cases.push({ name: phase, status: 'PASS' });
+
+        phase = 'create, replace, copy, and name conflict';
+        await save();
+        const originalPath = new URL(page.url()).pathname;
+        assert.match(originalPath, /\/admin\/templates\/[a-f0-9-]{36}\/edit$/);
+        await field('html_body').fill('<p>Edited body.</p>');
+        await save();
+        assert.equal(new URL(page.url()).pathname, originalPath);
+        assert.equal(await field('html_body').inputValue(), '<p>Edited body.</p>');
+        await field('name').fill(copy);
+        await field('html_body').fill('<p>Separate copy.</p>');
+        await save();
+        const copyPath = new URL(page.url()).pathname;
+        assert.notEqual(copyPath, originalPath);
+        await field('name').fill(original);
+        await field('html_body').fill('<p>Keep the conflicting entry.</p>');
         await page.locator('[data-template-save]').click();
-        await page.waitForURL('**/admin/templates/*/versions');
-        const actions = page.locator('.template-version-actions').first();
-        for (const [label, role] of [['Synthetic preview', 'link'], ['Run fake-only test', 'button'], ['Publish', 'button']]) {
-            const control = actions.getByRole(role, { name: label, exact: true });
-            assert(await control.isVisible());
-            await control.focus();
-            assert(await control.evaluate(node => node === document.activeElement));
-            if (role === 'button') {
-                assert(await control.evaluate(node => node.form.method === 'post' && !!node.form.querySelector('input[name=_token]')?.value));
-            }
-        }
+        await page.getByRole('alert').filter({ hasText: 'already in use' }).waitFor();
+        assert.equal(await field('name').inputValue(), original);
+        assert.equal(await field('html_body').inputValue(), '<p>Keep the conflicting entry.</p>');
+        assert.equal(new URL(page.url()).pathname, copyPath);
+        const saved = await context.newPage();
+        await saved.goto(config.url + originalPath);
+        assert.equal(await saved.locator('[name=html_body]').inputValue(), '<p>Edited body.</p>');
+        await saved.goto(config.url + copyPath);
+        assert.equal(await saved.locator('[name=html_body]').inputValue(), '<p>Separate copy.</p>');
+        assert(await saved.getByRole('button', { name: 'Publish saved draft', exact: true }).isEnabled());
+        await saved.close();
+        result.cases.push({ name: phase, status: 'PASS' });
+
         for (const [width, kind] of [[1366, 'desktop'], [390, 'mobile']]) {
-            phase = kind + ' compact accessible actions';
+            phase = kind + ' editor actions';
             await page.setViewportSize({ width, height: 900 });
-            const controls = actions.locator('.template-text-action');
-            result.measurements = await controls.evaluateAll(nodes => nodes.map(node => { const style = getComputedStyle(node); return { background: style.backgroundColor, border: style.borderTopWidth, height: node.getBoundingClientRect().height, action: node.textContent.trim() }; }));
-            assert(await controls.evaluateAll(nodes => nodes.every(node => { const style = getComputedStyle(node); return style.backgroundColor === 'rgba(0, 0, 0, 0)' && parseFloat(style.borderTopWidth) === 0 && node.getBoundingClientRect().height <= 46; })));
+            const actions = page.locator('.template-editor-save-actions');
             assert(await actions.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
             await actions.screenshot({ path: path.join(config.output, 'template-actions-' + kind + '.png') });
             result.cases.push({ name: phase, status: 'PASS' });
         }
-        phase = 'native POST and CSRF semantics without publication or testing';
-        let captured;
-        await page.route('**/admin/templates/**', route => {
-            if (route.request().method() === 'POST') { captured = { method: route.request().method(), csrf: !!new URLSearchParams(route.request().postData()).get('_token') }; return route.fulfill({ status: 303, headers: { location: new URL(page.url()).pathname }, body: '' }); }
-            return route.continue();
-        });
-        for (const label of ['Run fake-only test', 'Publish']) {
-            captured = undefined;
-            await actions.getByRole('button', { name: label, exact: true }).click();
-            for (let i = 0; !captured && i < 100; i++) await page.waitForTimeout(10);
-            assert(captured?.method === 'POST' && captured.csrf);
-            await page.waitForLoadState('networkidle');
-        }
-        result.cases.push({ name: phase, status: 'PASS' });
         result.status = 'PASS';
-    } catch {
-        result.status = 'FAIL'; result.failedPhase = phase; process.exitCode = 1;
+    } catch (error) {
+        result.status = 'FAIL'; result.failedPhase = phase; result.error = error.message; process.exitCode = 1;
     } finally {
         if (browser) await browser.close();
         fs.writeFileSync(path.join(config.output, 'template-actions-result.json'), JSON.stringify(result, null, 2) + '\n');

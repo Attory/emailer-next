@@ -34,6 +34,7 @@ const insertionContext = (html, position) => {
 class TemplateEditor {
     constructor(form) {
         this.form = form;
+        this.publication = form.nextElementSibling;
         this.html = this.q('[name=html_body]');
         this.base = JSON.stringify(this.values());
         this.forcedDirty = form.dataset.editorUnsaved === 'true';
@@ -78,6 +79,7 @@ class TemplateEditor {
 
     bind() {
         this.form.addEventListener('submit', event => {
+            if (event.submitter?.hasAttribute('data-template-preview')) return;
             event.preventDefault();
             if (event.submitter?.hasAttribute('data-template-upload')) this.upload(); else this.save();
         });
@@ -169,6 +171,8 @@ class TemplateEditor {
         const busy = this.uploading || this.saving || this.importing || this.recoveryPending;
         this.q('[data-template-import]').disabled = busy;
         this.q('[data-template-save]').disabled = busy;
+        this.q('[data-template-preview]').disabled = this.recoveryPending || this.importing;
+        this.publication.querySelector('button').disabled = busy || this.dirty();
         this.q('[data-template-upload]').disabled = busy;
         this.q('[data-template-retry]').disabled = busy;
         this.q('[data-template-cancel-upload]').hidden = !this.uploading;
@@ -415,31 +419,43 @@ class TemplateEditor {
         if (this.saving || this.uploading || this.importing || this.recoveryPending) return;
         const snapshot = JSON.stringify(this.values());
         this.persist(); this.saving = true; this.controls(); this.message('[data-template-error]', '');
+        this.message('[data-template-notice]', '');
         const data = new FormData(this.form); data.delete('image');
         try {
             const response = await fetch(this.form.action, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' }, body: data });
             const body = await response.json();
             if (!response.ok || body.saved !== true) { this.message('[data-template-error]', errors(body, 'The save was not confirmed. Your entries are still here. Check Templates in another tab before retrying.')); return; }
-            const redirect = new URL(body.redirect, location.href); const next = body.next_editor;
-            if (redirect.origin !== location.origin || !/^\/admin\/templates\/[a-f0-9-]{36}\/versions$/.test(redirect.pathname)
-                || !next || !UUID.test(next.id) || !['edit', 'version'].includes(next.kind) || next.key !== next.kind + '-' + next.id
-                || typeof next.token !== 'string' || !next.token || next.token.length > 1024) throw new Error('Invalid save receipt.');
-            const action = new URL(next.action, location.href); const url = new URL(next.url, location.href);
-            if (action.origin !== location.origin || url.origin !== location.origin || !/^\/admin\/templates\/[a-f0-9-]{36}\/(?:edit|versions(?:\/create)?)$/.test(action.pathname)
-                || !/^\/admin\/templates\/[a-f0-9-]{36}\/(?:edit|versions)$/.test(url.pathname)) throw new Error('Invalid continuation.');
+            const next = body.next_editor;
+            if (!next || !UUID.test(next.id) || next.key !== 'edit-' + next.id
+                || typeof next.token !== 'string' || !next.token || next.token.length > 1024
+                || typeof next.publish_token !== 'string' || !next.publish_token || next.publish_token.length > 1024) throw new Error('Invalid save receipt.');
+            const url = new URL(next.url, location.href);
+            const publish = new URL(next.publish_url, location.href);
+            if (url.origin !== location.origin || url.pathname !== '/admin/templates/' + next.id + '/edit'
+                || publish.origin !== location.origin || !/^\/admin\/templates\/[a-f0-9-]{36}\/versions\/[a-f0-9-]{36}\/publish$/.test(publish.pathname)
+                || publish.pathname.split('/')[3] !== next.id) throw new Error('Invalid continuation.');
             const previousKey = this.key;
-            this.base = snapshot; this.forcedDirty = false;
-            if (JSON.stringify(this.values()) === snapshot) {
-                try { this.storage?.removeItem(previousKey); } catch { /* The server has confirmed this save. */ }
-                this.leaving = true; this.controls(); location.assign(redirect.href); return;
+            this.base = snapshot;
+            this.forcedDirty = false;
+            this.form.action = url.href;
+            this.form.dataset.editorKey = next.key;
+            this.key = this.prefix + next.key;
+            this.q('[name=_token]').value = next.token;
+            this.q('[name=_editor_kind]').value = 'edit';
+            this.q('[name=_editor_id]').value = next.id;
+            this.publication.action = publish.href;
+            this.publication.elements.namedItem('_token').value = next.publish_token;
+            this.publication.hidden = false;
+            const heading = document.querySelector('[data-template-heading]');
+            if (heading) {
+                heading.textContent = 'Edit template';
+                document.querySelector('[data-template-list]').hidden = true;
+                document.querySelector('[data-template-back]').hidden = false;
             }
-            // Typing during a slow save must never be replaced by its older reply.
-            this.form.action = action.href; this.form.dataset.editorKey = next.key; this.key = this.prefix + next.key;
-            this.q('[name=_token]').value = next.token; this.q('[name=_editor_kind]').value = next.kind; this.q('[name=_editor_id]').value = next.id;
-            this.q('[data-template-save]').textContent = 'Save template draft';
             history.replaceState(history.state, '', url.href);
             if (this.persist() && previousKey !== this.key) { try { this.storage?.removeItem(previousKey); } catch { /* Keep recovery local to this tab. */ } }
-            this.message('[data-template-notice]', 'Template draft saved. You have newer unsaved edits here; choose Save template draft again when ready.');
+            if (!this.dirty()) this.message('[data-template-draft-status]', '');
+            this.message('[data-template-notice]', this.dirty() ? 'Template draft saved. You have newer unsaved edits here.' : 'Template draft saved.');
         } catch {
             this.message('[data-template-error]', 'The save could not be confirmed. Your entries are still here. Check your connection and open Templates in another tab before retrying.');
         } finally { this.saving = false; this.controls(); }
