@@ -534,14 +534,27 @@ final readonly class CampaignManager implements Contract\CampaignUpdateStatus
         return CampaignTestFeedback::describe($row, $delay);
     }
 
-    /** @return array{id: string, state: string, destination: string, message: string, terminal: bool}|null */
-    public function latestOwnTest(AdministrativeActor $actor, string $campaignId): ?array
+    /**
+     * @return array{
+     *     own_test: array{id: string, state: string, destination: string, message: string, terminal: bool}|null,
+     *     test_actor_id: string,
+     *     test_request_id: string,
+     *     test_destination: string
+     * }
+     */
+    public function testFormState(AdministrativeActor $actor, string $campaignId): array
     {
         $this->authorization->assertAtLeastRank($actor, AdministrativeAccessLevel::Operator, 'campaign.test.result');
         $this->uuid($campaignId);
         $id = $this->connection->fetchOne('SELECT id FROM campaign_test_delivery WHERE campaign_id = ? AND requested_by = ? ORDER BY requested_at DESC LIMIT 1', [$campaignId, $actor->id()]);
+        $ownTest = \is_string($id) ? $this->testResult($actor, $campaignId, $id) : null;
 
-        return \is_string($id) ? $this->testResult($actor, $campaignId, $id) : null;
+        return [
+            'own_test' => $ownTest,
+            'test_actor_id' => $actor->id(),
+            'test_request_id' => null !== $ownTest && !$ownTest['terminal'] ? $ownTest['id'] : Identity::uuidV7(),
+            'test_destination' => (new EmailAddress($actor->loginIdentifier()))->canonical,
+        ];
     }
 
     public function approve(AdministrativeActor $actor, string $id, int $reviewedRevision, bool $waiveTest = false): void
