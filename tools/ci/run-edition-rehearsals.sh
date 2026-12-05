@@ -137,7 +137,15 @@ for version in "${historical_versions[@]}"; do
         132) historical_commit=2a8603f460aa2326faa79c570b5e52782c3a1bb6 ;;
     esac
     mkdir -p "$state_root/source$version" "$state_root/native$version-package"
-    git archive "$historical_commit" | tar -x -C "$state_root/source$version"
+    if [ "$version" = maintenance ]; then
+        # The current runtime source footer derives from the real predecessor HEAD.
+        git -C "$state_root/source$version" init --quiet
+        git -C "$state_root/source$version" fetch --quiet --depth=1 "file://$project_root" "$historical_commit"
+        git -C "$state_root/source$version" checkout --quiet --detach FETCH_HEAD
+        test "$(git -C "$state_root/source$version" rev-parse HEAD)" = "$historical_commit"
+    else
+        git archive "$historical_commit" | tar -x -C "$state_root/source$version"
+    fi
     # Release archives exclude tests. The historical rehearsal tools still need
     # their own exact fixture; never substitute today's fixture into old code.
     if [ "$version" != 105 ]; then
@@ -151,6 +159,7 @@ for version in "${historical_versions[@]}"; do
         composer --working-dir=/source install --prefer-dist --no-scripts --no-interaction --no-progress
     '
     docker run --rm --user root --network none -v "$project_root:/tools:ro" -v "$state_root:/rehearsals" "$app_image" bash -euc '
+        export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0="/rehearsals/source$1"
         bash "/rehearsals/source$1/tools/artifact/build.sh" >"/rehearsals/native$1-build.log" 2>&1 || { tail -n100 "/rehearsals/native$1-build.log"; exit 1; }
         if [ "$1" = maintenance ]; then release="$4"; schema=20261025000000; elif [ "$1" = 105 ]; then release=1.0.5; schema=20261013000000; elif [ "$1" = 106 ]; then release=1.0.6; schema=20261015000000; elif [ "$1" = 110 ]; then release=1.1.0; schema=20261015000000; elif [ "$1" = 121 ]; then release=1.2.1; schema=20261015000000; elif [ "$1" = 122 ]; then release=1.2.2; schema=20261015000000; elif [ "$1" = 130 ]; then release=1.3.0; schema=20261015000000; elif [ "$1" = 131 ]; then release=1.3.1; schema=20261015000000; elif [ "$1" = 133 ]; then release=1.3.3; schema=20261025000000; elif [ "$1" = 135 ]; then release=1.3.5; schema=20261025000000; elif [ "$1" = 134 ]; then release=1.3.4; schema=20261025000000; else release=1.3.2; schema=20261015000000; fi
         php /tools/tools/release/build-package.php --artifact="/rehearsals/source$1/build/artifact" --output="/rehearsals/native$1-package" --version="$release" --source="$2" --minimum-source=1.0.5 --supported-sources=1.0.5 --minimum-schema=20261013000000 --schema="$schema" --rollback-schema-compatible=false --signing-key=/rehearsals/test-keys/signing.key --source-date-epoch="$3" >/dev/null
