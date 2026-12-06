@@ -192,9 +192,11 @@ presentation supports opaque colours and ordinary table, type and spacing
 values. Declarations keep their order; URL-bearing CSS, author stylesheets and
 active markup remain excluded. The editor reports stripped or normalised
 formatting and offers the saved HTML separately. The preview renders in a
-sandboxed document without admin styles. Inline-style permission is confined
-to the template preview response, and the preview document blocks scripts,
-forms and external resources. Raster uploads are
+sandboxed document without admin styles. The parent policy permits the
+configured HTTPS asset directory, and the frame allows images only from that
+directory. The preview blocks scripts and forms. Author stylesheets remain excluded.
+An anchor may opt into Emailer's fixed CTA hover and focus rules. The preview
+policies authorise that stylesheet by hash. Raster uploads are
 privately quarantined, content-detected, dimension-bounded, decoded, and
 re-encoded before random-name public placement.
 

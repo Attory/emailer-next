@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Module\Templates\Application;
 
+use App\Shared\EmailCta;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
 use Symfony\Component\HtmlSanitizer\Visitor\AttributeSanitizer\AttributeSanitizerInterface;
 
@@ -24,11 +25,15 @@ final class EmailPresentation implements AttributeSanitizerInterface
     /** @return list<string> */
     public function getSupportedAttributes(): array
     {
-        return ['style', 'bgcolor', 'align', 'valign', 'width', 'height', 'cellpadding', 'cellspacing', 'border', 'role'];
+        return ['style', 'bgcolor', 'align', 'valign', 'width', 'height', 'cellpadding', 'cellspacing', 'border', 'role', 'class'];
     }
 
     public function sanitizeAttribute(string $element, string $attribute, string $value, HtmlSanitizerConfig $config): ?string
     {
+        if ('class' === $attribute) {
+            return 'a' === $element && EmailCta::CLASS_NAME === trim($value) ? EmailCta::CLASS_NAME : null;
+        }
+
         if ('style' === $attribute) {
             $safe = [];
             foreach (self::declarations($value) as $declaration) {

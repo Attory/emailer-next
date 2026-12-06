@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 namespace App\Module\Identity\Presentation\Http;
 
+use App\Shared\EmailCta;
+use App\Shared\ManagedTemplateImages;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 final class SecurityHeadersSubscriber implements EventSubscriberInterface
 {
+    public function __construct(private readonly string $canonicalUri = '')
+    {
+    }
+
     public static function getSubscribedEvents(): array
     {
         return [KernelEvents::RESPONSE => 'harden'];
@@ -23,9 +29,17 @@ final class SecurityHeadersSubscriber implements EventSubscriberInterface
         $request = $event->getRequest();
         $response = $event->getResponse();
         $route = $request->attributes->get('_route');
-        // Only the sandboxed synthetic email canvas renders sanitised inline declarations.
-        $previewStyles = \in_array($route, ['admin_template_preview', 'admin_template_preview_draft'], true) ? "; style-src-attr 'unsafe-inline'" : '';
-        $response->headers->set('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'".$previewStyles);
+        $styles = "style-src 'self'";
+        $images = "img-src 'self' data:";
+        if (\in_array($route, ['admin_template_preview', 'admin_template_preview_draft'], true)) {
+            // srcdoc inherits this policy as well as applying its own restrictive policy.
+            $styles .= ' '.EmailCta::cspSource()."; style-src-attr 'unsafe-inline'";
+            $origin = ManagedTemplateImages::origin($this->canonicalUri);
+            if (null !== $origin) {
+                $images .= ' '.ManagedTemplateImages::cspSource($origin);
+            }
+        }
+        $response->headers->set('Content-Security-Policy', "default-src 'self'; script-src 'self'; ".$styles.'; '.$images."; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('X-Frame-Options', 'DENY');
         $response->headers->set('Referrer-Policy', 'no-referrer');
