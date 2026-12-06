@@ -77,7 +77,7 @@ final readonly class CampaignManager implements Contract\CampaignUpdateStatus
         $this->authorization->assertAtLeastRank($actor, AdministrativeAccessLevel::Operator, 'campaign.options');
 
         return [
-            'templates' => $this->connection->fetchAllAssociative("SELECT v.id, t.name, v.version_number FROM email_template t INNER JOIN template_version v ON v.id = t.published_version_id WHERE t.status = 'published' ORDER BY t.name"),
+            'templates' => $this->connection->fetchAllAssociative("SELECT v.id, t.name FROM email_template t INNER JOIN template_version v ON v.id = t.published_version_id WHERE t.status <> 'archived' ORDER BY t.name"),
             'lists' => $this->connection->fetchAllAssociative('SELECT l.id, l.name, COUNT(m.contact_id) member_count FROM contact_list l LEFT JOIN list_membership m ON m.list_id = l.id WHERE l.archived_at IS NULL GROUP BY l.id, l.name ORDER BY l.name'),
         ];
     }
@@ -87,7 +87,7 @@ final readonly class CampaignManager implements Contract\CampaignUpdateStatus
     {
         $this->authorization->assertAtLeastRank($actor, AdministrativeAccessLevel::Auditor, 'campaign.view');
         $this->uuid($id);
-        $row = $this->connection->fetchAssociative('SELECT c.*, COALESCE(a.recipient_count, (SELECT COUNT(*) FROM campaign_audience_recipient ar WHERE ar.campaign_id = c.id)) recipient_count, a.audience_sha256, t.name template_name, v.version_number template_version, v.published_at template_published_at, t.status template_status, s.open_tracking snapshot_open_tracking, s.click_tracking snapshot_click_tracking, s.rsvp_enabled snapshot_rsvp_enabled, s.rsvp_repeat_policy snapshot_rsvp_repeat_policy, s.subject snapshot_subject, s.sender_name snapshot_sender_name, s.sender_address snapshot_sender_address, s.reply_to_address snapshot_reply_to_address, s.one_click_dkim_confirmed snapshot_one_click_dkim_confirmed, a.recipient_count snapshot_recipient_count FROM campaign c LEFT JOIN campaign_template_revision v ON v.id = c.template_version_id LEFT JOIN email_template t ON t.id = v.template_id LEFT JOIN campaign_audience_snapshot a ON a.campaign_id = c.id LEFT JOIN campaign_content_snapshot s ON s.campaign_id = c.id WHERE c.id = ?', [$id]);
+        $row = $this->connection->fetchAssociative('SELECT c.*, COALESCE(a.recipient_count, (SELECT COUNT(*) FROM campaign_audience_recipient ar WHERE ar.campaign_id = c.id)) recipient_count, a.audience_sha256, t.name template_name, t.status template_status, s.open_tracking snapshot_open_tracking, s.click_tracking snapshot_click_tracking, s.rsvp_enabled snapshot_rsvp_enabled, s.rsvp_repeat_policy snapshot_rsvp_repeat_policy, s.subject snapshot_subject, s.sender_name snapshot_sender_name, s.sender_address snapshot_sender_address, s.reply_to_address snapshot_reply_to_address, s.one_click_dkim_confirmed snapshot_one_click_dkim_confirmed, a.recipient_count snapshot_recipient_count FROM campaign c LEFT JOIN campaign_template_revision v ON v.id = c.template_version_id LEFT JOIN email_template t ON t.id = v.template_id LEFT JOIN campaign_audience_snapshot a ON a.campaign_id = c.id LEFT JOIN campaign_content_snapshot s ON s.campaign_id = c.id WHERE c.id = ?', [$id]);
         if (false === $row) {
             throw new \InvalidArgumentException('Campaign is unavailable.');
         }
@@ -141,13 +141,13 @@ final readonly class CampaignManager implements Contract\CampaignUpdateStatus
             'time_zone' => \is_string($timeZone) && '' !== $timeZone ? $timeZone : 'UTC',
         ];
 
-        $row['can_test'] = null !== $row['template_published_at'] && 'published' === $row['template_status'];
+        $row['can_test'] = null !== $row['template_version_id'] && null !== $row['template_status'] && 'archived' !== $row['template_status'];
         $missing = [];
         if (!\is_string($row['name']) || '' === trim($row['name'])) {
             $missing[] = 'Add a campaign name.';
         }
         if (!$row['can_test']) {
-            $missing[] = 'Choose a published template. Create and explicitly publish it in Templates first.';
+            $missing[] = 'Choose a saved, active template.';
         }
         if ($selected - $suppressed < 1) {
             $missing[] = 'Add at least one eligible recipient.';
@@ -226,7 +226,6 @@ final readonly class CampaignManager implements Contract\CampaignUpdateStatus
                 throw new \DomainException('Only unapproved drafts can be edited.');
             }
             if ($versionId !== $draft['template_version_id']) {
-                $this->preparation->publishForDraft($actor, $versionId);
                 $this->preparation->retainForCampaign($versionId);
             } else {
                 $this->templates->get($versionId, retained: true);
@@ -298,7 +297,6 @@ final readonly class CampaignManager implements Contract\CampaignUpdateStatus
                 if (null !== $content) {
                     $version = $this->preparation->prepareContent($actor, $content['name'], $content['subject'], $content['preheader'], $content['html']);
                 }
-                $this->preparation->publishForDraft($actor, $version);
                 if (null !== $audience) {
                     $import = $this->uploads->prepareImport($actor, $audience['name'], $audience['source'], $audience['mode'], $audience['mapping']);
                     if (!\is_string($import['id']) || !\is_string($import['list_id'])) {
@@ -338,7 +336,7 @@ final readonly class CampaignManager implements Contract\CampaignUpdateStatus
         if ('' !== $version && !\in_array($version, array_column($this->preparation->campaignOptions($actor), 'id'), true)) {
             // Keep a previously selected immutable version, even if it is no longer the newest.
             if (null === $id || $version !== $this->connection->fetchOne('SELECT template_version_id FROM campaign WHERE id = ?', [$id])) {
-                throw new \InvalidArgumentException('That template is no longer selectable. Refresh the template choices and select an available version.');
+                throw new \InvalidArgumentException('That template is no longer selectable. Refresh the template choices and select a saved template.');
             }
         }
         $listIds = array_values(array_unique($listIds));
@@ -411,7 +409,7 @@ final readonly class CampaignManager implements Contract\CampaignUpdateStatus
         $this->connection->transactional(function () use ($actor, $id): void {
             $draft = $this->connection->fetchAssociative('SELECT name, template_version_id FROM campaign WHERE id = ? FOR UPDATE', [$id]);
             if (false === $draft || '' === trim(\is_string($draft['name']) ? $draft['name'] : '') || !\is_string($draft['template_version_id'])) {
-                throw new \DomainException('Add a campaign name and select a published template before review.');
+                throw new \DomainException('Add a campaign name and select a saved template before review.');
             }
             $this->templates->get($draft['template_version_id'], retained: true);
             $detail = $this->detail($actor, $id);
@@ -474,7 +472,7 @@ final readonly class CampaignManager implements Contract\CampaignUpdateStatus
             }
             $this->updateState?->assertSendingAllowed();
             if (!\is_string($campaign['template_version_id'])) {
-                throw new \DomainException('Select a published template before sending a test.');
+                throw new \DomainException('Select a saved template before sending a test.');
             }
             $this->templates->get($campaign['template_version_id'], retained: true);
             $this->connection->insert('campaign_test_delivery', ['id' => $id, 'campaign_id' => $campaignId, 'draft_version' => $this->intValue($campaign['operation_version']), 'requested_by' => $actor->id(), 'recipient_address' => $address->canonical, 'state' => 'pending', 'failure_class' => null, 'requested_at' => Identity::now(), 'accepted_at' => null]);

@@ -65,7 +65,7 @@ final class Phase13OwnerWorkflowHttpTest extends WebTestCase
         self::assertSelectorExists('input[name="lists[]"][value="'.$list.'"][checked]');
         self::assertSelectorExists('option[value="'.$version.'"][selected]');
         self::assertSame(0, $this->phase4Int($db->fetchOne('SELECT COUNT(*) FROM campaign')));
-        self::assertSame('draft', $db->fetchOne('SELECT status FROM email_template WHERE id = ?', [$template]));
+        self::assertSame('published', $db->fetchOne('SELECT status FROM email_template WHERE id = ?', [$template]));
         $csv = tempnam(sys_get_temp_dir(), 'emailer-http-csv-');
         self::assertIsString($csv);
         file_put_contents($csv, "email\nnew@example.test\ninvalid\n");
@@ -91,7 +91,7 @@ final class Phase13OwnerWorkflowHttpTest extends WebTestCase
             self::assertResponseIsSuccessful();
             self::assertSelectorExists('form[action$="/review"] button[disabled]');
             self::assertSelectorExists('form[action$="/test"] button[disabled]');
-            self::assertSame('draft', $db->fetchOne('SELECT status FROM email_template WHERE id=?', [$template]));
+            self::assertSame('published', $db->fetchOne('SELECT status FROM email_template WHERE id=?', [$template]));
             foreach (['campaign_test_delivery', 'campaign_recipient', 'messenger_messages', 'delivery_attempt'] as $table) {
                 self::assertSame(0, $this->phase4Int($db->fetchOne('SELECT COUNT(*) FROM '.$table)));
             }

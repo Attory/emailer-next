@@ -48,7 +48,7 @@
 <div><dt>Approved</dt><dd data-approved-at>{{ campaign.approved_at|date('j M Y, g:i a', campaign.review.time_zone) }} ({{ campaign.review.time_zone }})</dd></div>
 {% else %}
 <div><dt>Selected audience</dt><dd>{{ campaign.review.selected_count }}</dd></div><div><dt>Currently suppressed</dt><dd>{{ campaign.review.suppressed_count }}</dd></div><div><dt>Currently eligible</dt><dd>{{ campaign.review.eligible_count }}</dd></div>
-<div><dt>Template</dt><dd>{{ campaign.template_version_id ? campaign.template_name ~ ' · version ' ~ campaign.template_version : 'Not selected' }}</dd></div><div><dt>Sender</dt><dd>{{ campaign.review.sender_name }} &lt;{{ campaign.review.sender_address }}&gt;</dd></div><div><dt>Approved</dt><dd>Not yet</dd></div>
+<div><dt>Template</dt><dd>{{ campaign.template_version_id ? campaign.template_name : 'Not selected' }}</dd></div><div><dt>Sender</dt><dd>{{ campaign.review.sender_name }} &lt;{{ campaign.review.sender_address }}&gt;</dd></div><div><dt>Approved</dt><dd>Not yet</dd></div>
 {% endif %}
 <div><dt>Time zone</dt><dd>{{ campaign.review.time_zone }}</dd></div><div><dt>Tracking</dt><dd>{{ campaign.review.tracking }}</dd></div><div><dt>RSVP</dt><dd>{{ campaign.review.rsvp }}</dd></div><div><dt>One-click unsubscribe</dt><dd>{{ campaign.review.one_click }}</dd></div></dl>
 {% if campaign.approved_summary %}

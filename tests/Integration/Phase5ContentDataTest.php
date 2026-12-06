@@ -171,7 +171,7 @@ final class Phase5ContentDataTest extends KernelTestCase
         foreach (['html_body', 'text_body'] as $part) {
             self::assertSame(1, substr_count($this->phase4String($withFooter[$part]), 'https://example.test/r/synthetic/unsubscribe'));
         }
-        $templates->publish($operator, $templateId, $secondId);
+        self::assertContains($secondId, array_column($templates->campaignOptions($operator), 'id'));
         $versions = $templates->versions($operator, $templateId);
         self::assertCount(1, $versions);
         self::assertFalse($connection->fetchOne('SELECT content_sha256 FROM template_version WHERE id = ?', [$first['id']]));

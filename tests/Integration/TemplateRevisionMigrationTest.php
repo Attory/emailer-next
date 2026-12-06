@@ -43,13 +43,15 @@ final class TemplateRevisionMigrationTest extends KernelTestCase
             $now = Identity::now();
             $template = Identity::uuidV7();
             $connection->insert('email_template', ['id' => $template, 'name' => 'Migration fixture', 'status' => 'published', 'created_at' => $now, 'updated_at' => $now]);
+            $image = '/template-assets/'.str_repeat('a', 48).'.png';
+            $newBody = '<p>Body 5</p><img src="'.$image.'" alt="">';
             $versions = [];
             foreach ([1, 2, 3, 4, 5] as $number) {
                 $id = Identity::uuidV7();
                 $versions[$number] = $id;
                 $connection->insert('template_version', [
                     'id' => $id, 'template_id' => $template, 'version_number' => $number, 'subject' => 'Subject '.$number,
-                    'preheader' => 1 === $number ? null : 'Preview '.$number, 'html_body' => '<p>Body '.$number.'</p>',
+                    'preheader' => 1 === $number ? null : 'Preview '.$number, 'html_body' => 5 === $number ? $newBody : '<p>Body '.$number.'</p>',
                     'text_body' => 'Body '.$number, 'merge_fields_json' => '[]', 'link_manifest_json' => '[]',
                     'content_sha256' => hash('sha256', 'fixture '.$number), 'created_at' => $now, 'published_at' => 4 === $number ? $now : null,
                 ]);
@@ -83,6 +85,35 @@ final class TemplateRevisionMigrationTest extends KernelTestCase
             self::assertSame($campaigns, $connection->fetchAllAssociative('SELECT * FROM campaign ORDER BY id'));
             self::assertSame($retained, $connection->fetchAllAssociative('SELECT * FROM campaign_template_revision ORDER BY version_number'));
             self::assertSame([$versions[4], $versions[5]], $connection->fetchFirstColumn('SELECT id FROM template_version ORDER BY version_number'));
+            $latest = $connection->fetchAssociative('SELECT * FROM template_version WHERE id = ?', [$versions[5]]);
+            self::assertIsArray($latest);
+            self::assertSame($newBody, $latest['html_body']);
+            $archived = Identity::uuidV7();
+            $archivedRevision = Identity::uuidV7();
+            $connection->insert('email_template', ['id' => $archived, 'name' => 'Archived fixture', 'status' => 'archived', 'created_at' => $now, 'updated_at' => $now]);
+            $connection->executeStatement('INSERT INTO template_version SELECT ?, ?, version_number, subject, preheader, html_body, text_body, merge_fields_json, link_manifest_json, content_sha256, created_by, created_at, published_at FROM template_version WHERE id = ?', [$archivedRevision, $archived, $versions[5]]);
+
+            $migrate('20261206100000');
+
+            self::assertSame($latest, $connection->fetchAssociative('SELECT * FROM template_version WHERE template_id = ?', [$template]));
+            self::assertSame($latest, $connection->fetchAssociative('SELECT * FROM campaign_template_revision WHERE id = ?', [$versions[5]]));
+            self::assertSame([$versions[5]], $connection->fetchFirstColumn('SELECT id FROM template_version WHERE template_id = ?', [$template]));
+            self::assertSame($versions[5], $connection->fetchOne('SELECT published_version_id FROM email_template WHERE id = ?', [$template]));
+            self::assertSame('archived', $connection->fetchOne('SELECT status FROM email_template WHERE id = ?', [$archived]));
+            self::assertSame($archivedRevision, $connection->fetchOne('SELECT published_version_id FROM email_template WHERE id = ?', [$archived]));
+            self::assertSame($contents, $connection->fetchAllAssociative('SELECT * FROM campaign_content_snapshot ORDER BY campaign_id'));
+            foreach ($campaigns as $before) {
+                $after = $connection->fetchAssociative('SELECT * FROM campaign WHERE id = ?', [$before['id']]);
+                self::assertIsArray($after);
+                if (\in_array($before['state'], ['draft', 'review'], true)) {
+                    self::assertSame($versions[5], $after['template_version_id']);
+                    self::assertSame('draft', $after['state']);
+                    self::assertContains($after['operation_version'], [8, '8']);
+                    self::assertNull($after['scheduled_at']);
+                } else {
+                    self::assertSame($before, $after);
+                }
+            }
         } finally {
             $connection->close();
             $admin->executeStatement('DROP DATABASE `'.$database.'`');

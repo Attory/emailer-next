@@ -50,7 +50,7 @@ final class Phase9MvpLoadTest extends KernelTestCase
         self::assertNotEmpty($versions);
         $versionId = $versions[0]['id'] ?? null;
         self::assertIsString($versionId);
-        $templates->publish($actor, $templateId, $versionId);
+        self::assertContains($versionId, array_column($templates->campaignOptions($actor), 'id'));
 
         $campaigns = $this->phase4Service(CampaignManager::class);
         $campaignId = $campaigns->create($actor, 'Phase 9 bounded load', $versionId, [$listId]);

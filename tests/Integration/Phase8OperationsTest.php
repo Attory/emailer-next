@@ -67,9 +67,9 @@ final class Phase8OperationsTest extends KernelTestCase
             self::fail('Corrupted backup was accepted.');
         } catch (\RuntimeException) {
         }
-        $newMigration = $connection->fetchAssociative('SELECT * FROM doctrine_migration_versions WHERE version = ?', ['DoctrineMigrations\\Version20261206000000']);
+        $newMigration = $connection->fetchAssociative('SELECT * FROM doctrine_migration_versions WHERE version = ?', ['DoctrineMigrations\\Version20261206100000']);
         self::assertIsArray($newMigration);
-        $connection->delete('doctrine_migration_versions', ['version' => 'DoctrineMigrations\\Version20261206000000']);
+        $connection->delete('doctrine_migration_versions', ['version' => 'DoctrineMigrations\\Version20261206100000']);
         try {
             $oldSchemaBackup = $backups->create();
         } finally {
@@ -87,7 +87,7 @@ final class Phase8OperationsTest extends KernelTestCase
         }
         self::assertSame($runtimeBefore, $connection->fetchAllAssociative('SELECT * FROM delivery_runtime'));
         self::assertSame($recordsBefore, $connection->fetchAllAssociative('SELECT * FROM backup_record ORDER BY id'));
-        self::assertSame('20261025000000', $backups->verify($oldSchemaBackup['path'])['schema_version']);
+        self::assertSame('20261206000000', $backups->verify($oldSchemaBackup['path'])['schema_version']);
         $connection->delete('suppression', ['id' => $suppressionId]);
         $connection->executeStatement("UPDATE delivery_runtime SET accepting_work = 0, active_claims = 0 WHERE singleton_key = '1'");
         $backups->restore($backup['path']);

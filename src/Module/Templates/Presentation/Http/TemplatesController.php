@@ -56,7 +56,7 @@ final class TemplatesController extends AbstractController
             return $this->formError($request, 'create', '', null, 'The page security check expired. Your entries are still here. Reload the editor and restore your draft before trying again.', Response::HTTP_BAD_REQUEST);
         }
         try {
-            $saved = $this->templates->saveDraft($this->user(), null, ...$this->content($request));
+            $saved = $this->templates->save($this->user(), null, ...$this->content($request));
 
             return $this->saved($request, $saved);
         } catch (AccessDeniedException $exception) {
@@ -93,12 +93,12 @@ final class TemplatesController extends AbstractController
             try {
                 if ($duplicate) {
                     $newId = $this->templates->duplicate($this->user(), $id, $request->request->getString('name'));
-                    $this->addFlash('success', 'Template draft saved.');
+                    $this->addFlash('success', 'Template saved.');
 
                     return $this->redirectToRoute('admin_template_edit', ['id' => $newId] + $this->campaignReturn($request), Response::HTTP_SEE_OTHER);
                 }
 
-                $saved = $this->templates->saveDraft($this->user(), $id, ...$this->content($request));
+                $saved = $this->templates->save($this->user(), $id, ...$this->content($request));
 
                 return $this->saved($request, $saved);
             } catch (AccessDeniedException $exception) {
@@ -120,22 +120,6 @@ final class TemplatesController extends AbstractController
     public function versions(Request $request, string $id): Response
     {
         return $this->redirectToRoute('admin_template_edit', ['id' => $id] + $this->campaignReturn($request));
-    }
-
-    #[Route('/{id}/versions/{versionId}/publish', name: 'admin_template_publish', requirements: ['id' => '[0-9a-f-]{36}', 'versionId' => '[0-9a-f-]{36}'], methods: ['POST'])]
-    public function publish(Request $request, string $id, string $versionId): Response
-    {
-        if (!$this->csrf($request, 'template-publish-'.$versionId)) {
-            return $this->badRequest();
-        }
-        try {
-            $this->templates->publish($this->user(), $id, $versionId);
-            $this->addFlash('success', 'Template version published.');
-        } catch (\Throwable) {
-            $this->addFlash('error', 'Template publication was not accepted.');
-        }
-
-        return $this->redirectToRoute('admin_template_edit', ['id' => $id] + $this->campaignReturn($request), Response::HTTP_SEE_OTHER);
     }
 
     #[Route('/{id}/archive', name: 'admin_template_archive', requirements: ['id' => '[0-9a-f-]{36}'], methods: ['POST'])]
@@ -342,7 +326,6 @@ final class TemplatesController extends AbstractController
     private function saved(Request $request, array $saved): Response
     {
         $id = $saved['id'];
-        $versionId = $saved['version'];
         $formatting = $saved['formatting'];
         $redirect = $this->generateUrl('admin_template_edit', ['id' => $id] + $this->campaignReturn($request));
         if ($this->wantsJson($request)) {
@@ -351,14 +334,12 @@ final class TemplatesController extends AbstractController
                 'key' => 'edit-'.$id,
                 'url' => $redirect,
                 'token' => $this->tokens->getToken('template-edit-'.$id)->getValue(),
-                'publish_url' => $this->generateUrl('admin_template_publish', ['id' => $id, 'versionId' => $versionId]),
-                'publish_token' => $this->tokens->getToken('template-publish-'.$versionId)->getValue(),
             ]]);
         }
         if ([] !== $formatting) {
             $this->addFlash('template_formatting', $formatting);
         }
-        $this->addFlash('success', [] === $formatting ? 'Template draft saved.' : 'Draft saved with formatting changes.');
+        $this->addFlash('success', [] === $formatting ? 'Template saved.' : 'Template saved with formatting changes.');
 
         return $this->redirect($redirect, Response::HTTP_SEE_OTHER);
     }

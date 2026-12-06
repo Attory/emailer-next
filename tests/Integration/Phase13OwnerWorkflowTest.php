@@ -147,7 +147,6 @@ final class Phase13OwnerWorkflowTest extends KernelTestCase
         $templates = $this->phase4Service(TemplateManager::class);
         $id = $templates->create($owner, 'Original', 'Subject', 'Preview', '<p>Hello {{ contact.first_name }}</p>', 'Hello {{ contact.first_name }}');
         $first = $templates->versions($owner, $id)[0];
-        $templates->publish($owner, $id, $this->phase4String($first['id']));
         $list = $this->phase4Service(ContactManager::class)->createList($owner, 'Existing audience');
         $campaigns = $this->phase4Service(CampaignManager::class);
         $member = $this->phase4Service(ContactManager::class)->create($owner, 'snapshot@example.test', ['consent_source' => 'synthetic']);
@@ -155,16 +154,16 @@ final class Phase13OwnerWorkflowTest extends KernelTestCase
         $draft = $campaigns->prepareDraft($owner, 'Existing published newsletter', $this->phase4String($first['id']), [$list]);
         $campaigns->submitForReview($owner, $draft['id']);
         $stored = $db->fetchAssociative('SELECT * FROM template_version WHERE id = ?', [$first['id']]);
-        $edited = $templates->saveDraft($owner, $id, 'Original', 'New subject', 'New preview', '<p>New content</p>', 'New content');
+        $edited = $templates->save($owner, $id, 'Original', 'New subject', 'New preview', '<p>New content</p>', 'New content');
         self::assertSame($id, $edited['id']);
         self::assertNotSame($first['id'], $edited['version']);
-        $new = $templates->saveDraft($owner, $id, 'Edited', 'Copy subject', '', '<p>Separate copy</p>', '');
+        $new = $templates->save($owner, $id, 'Edited', 'Copy subject', '', '<p>Separate copy</p>', '');
         self::assertNotSame($id, $new['id']);
         self::assertSame('New subject', $templates->draftInfo($owner, $id)['subject']);
-        self::assertSame($stored, $db->fetchAssociative('SELECT * FROM template_version WHERE id = ?', [$first['id']]));
+        self::assertFalse($db->fetchAssociative('SELECT * FROM template_version WHERE id = ?', [$first['id']]));
         self::assertSame('published', $db->fetchOne('SELECT status FROM email_template WHERE id = ?', [$id]));
-        self::assertSame($first['id'], $db->fetchOne('SELECT published_version_id FROM email_template WHERE id = ?', [$id]));
-        self::assertCount(2, $templates->versions($owner, $id));
+        self::assertSame($edited['version'], $db->fetchOne('SELECT published_version_id FROM email_template WHERE id = ?', [$id]));
+        self::assertCount(1, $templates->versions($owner, $id));
         try {
             $templates->duplicate($owner, $id, '');
             self::fail('A duplicate template name was not required.');
@@ -180,10 +179,9 @@ final class Phase13OwnerWorkflowTest extends KernelTestCase
         $copy = $templates->duplicate($owner, $id, 'Template copy');
         self::assertCount(1, $templates->versions($owner, $copy));
         self::assertSame('New subject', $templates->draftInfo($owner, $copy)['subject']);
-        self::assertSame('draft', $db->fetchOne('SELECT status FROM email_template WHERE id = ?', [$copy]));
+        self::assertSame('published', $db->fetchOne('SELECT status FROM email_template WHERE id = ?', [$copy]));
         self::assertSame(1, $this->phase4Int($db->fetchOne('SELECT COUNT(*) FROM campaign')));
         self::assertSame('review', $campaigns->detail($owner, $draft['id'])['state']);
-        $templates->publish($owner, $id, $edited['version']);
         self::assertFalse($db->fetchAssociative('SELECT * FROM template_version WHERE id = ?', [$first['id']]));
         self::assertSame($stored, $db->fetchAssociative('SELECT * FROM campaign_template_revision WHERE id = ?', [$first['id']]));
         $published = $this->phase4Service(\App\Module\Templates\Application\Contract\PublishedTemplateProvider::class)->get($this->phase4String($first['id']), retained: true);

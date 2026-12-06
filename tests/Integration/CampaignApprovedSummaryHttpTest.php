@@ -50,7 +50,7 @@ final class CampaignApprovedSummaryHttpTest extends WebTestCase
             $templates = $this->phase4Service(TemplateManager::class);
             $template = $templates->create($owner, 'Original template name', 'Approved subject <original>', '', '<p>Synthetic approved content</p>', 'Synthetic approved content');
             $version = $this->phase4String($templates->versions($owner, $template)[0]['id']);
-            $templates->publish($owner, $template, $version);
+            self::assertContains($version, array_column($templates->campaignOptions($owner), 'id'));
             $list = Identity::uuidV7();
             $now = Identity::now();
             $db->insert('contact_list', ['id' => $list, 'name' => 'Synthetic audience', 'created_at' => $now, 'updated_at' => $now]);
@@ -83,7 +83,7 @@ final class CampaignApprovedSummaryHttpTest extends WebTestCase
 
             // Publish later content and change the editable template name/settings/list.
             $newVersion = $templates->addVersion($owner, $template, 'Later editable subject', '', '<p>Later editable content</p>', 'Later editable content');
-            $templates->publish($owner, $template, $newVersion);
+            self::assertContains($newVersion, array_column($templates->campaignOptions($owner), 'id'));
             $db->update('email_template', ['name' => 'Later editable template name'], ['id' => $template]);
             $db->update('sender_identity', ['sender_name' => 'Later installation sender', 'sender_address' => 'later-sender@example.test', 'reply_to_address' => 'later-replies@example.test'], ['singleton_key' => '1']);
             $db->update('delivery_policy', ['messages_per_minute' => 13], ['singleton_key' => '1']);

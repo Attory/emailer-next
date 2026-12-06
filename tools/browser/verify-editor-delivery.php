@@ -39,7 +39,7 @@ try {
         foreach (['campaign', 'campaign_recipient', 'campaign_test_delivery', 'delivery_attempt', 'messenger_messages'] as $table) {
             $counts[$table] = (int) $database->fetchOne('SELECT COUNT(*) FROM '.$table);
         }
-        $counts['published_templates'] = (int) $database->fetchOne('SELECT COUNT(*) FROM email_template WHERE published_version_id IS NOT NULL');
+        $counts['saved_templates'] = (int) $database->fetchOne('SELECT COUNT(*) FROM email_template WHERE published_version_id IS NOT NULL');
 
         return $counts;
     };
@@ -53,8 +53,10 @@ try {
     }
     $baseline = $read($directory.'/editor-no-send-baseline.json');
     if (in_array($mode, ['actions', 'mfa'], true)) {
-        $ensure($counts() === $baseline['counts'] && $mail()['total'] === $baseline['mail_count']);
-        $write($directory.'/'.$mode.'-no-send-result.json', ['status' => 'PASS', 'counts_unchanged' => true, 'sink_messages_unchanged' => true]);
+        $expected = $baseline['counts'];
+        $expected['saved_templates'] += 'actions' === $mode ? 2 : 0;
+        $ensure($counts() === $expected && $mail()['total'] === $baseline['mail_count']);
+        $write($directory.'/'.$mode.'-no-send-result.json', ['status' => 'PASS', 'expected_counts_verified' => true, 'sink_messages_unchanged' => true]);
         echo "Focused browser no-send checks PASS.\n";
         exit(0);
     }
@@ -62,20 +64,23 @@ try {
     $ensure('PASS' === $browser['status']);
     if ('request' === $mode) {
         $phase = 'upload/save no-send verification';
-        $ensure($counts() === $baseline['counts'] && $mail()['total'] === $baseline['mail_count']);
+        $expected = $baseline['counts'];
+        ++$expected['saved_templates'];
+        $ensure($counts() === $expected && $mail()['total'] === $baseline['mail_count']);
         $template = $database->fetchAssociative('SELECT published_version_id FROM email_template WHERE id = ?', [$browser['templateId']]);
-        $ensure(false !== $template && null === $template['published_version_id']);
+        $ensure(false !== $template && is_string($template['published_version_id']));
         $version = $database->fetchAssociative('SELECT id, html_body FROM template_version WHERE template_id = ? ORDER BY version_number DESC LIMIT 1', [$browser['templateId']]);
-        $ensure(false !== $version && str_contains($version['html_body'], $browser['assetPath']));
+        $ensure(false !== $version && $version['id'] === $template['published_version_id'] && str_contains($version['html_body'], $browser['assetPath']));
         $asset = $database->fetchAssociative('SELECT content_sha256 FROM template_asset WHERE filename = ?', [basename($browser['assetPath'])]);
         $ensure(false !== $asset && $asset['content_sha256'] === $browser['publicImageSha256']);
         $write($directory.'/editor-no-send-result.json', ['status' => 'PASS', 'baseline_counts' => $baseline['counts'], 'final_counts' => $counts(), 'mail_count_unchanged' => true, 'uploaded_image_public_bytes_match' => true]);
         $phase = 'explicit synthetic campaign test request';
         $credentials = $read($directory.'/browser-fixture.json');
         $actor = $container->get(DoctrineUserProvider::class)->loadUserByIdentifier($credentials['email']);
-        // This deliberate publication is solely for the separately identified
-        // campaign test. Uploading and saving above published nothing.
-        $container->get(TemplateManager::class)->publish($actor, $browser['templateId'], $version['id']);
+        // The saved template must already be available for the separate campaign test.
+        if (!in_array($version['id'], array_column($container->get(TemplateManager::class)->campaignOptions($actor), 'id'), true)) {
+            throw new RuntimeException('Saved browser template is not selectable.');
+        }
         $campaigns = $container->get(CampaignManager::class);
         $list = $container->get(App\Module\Contacts\Application\ContactManager::class)->createList($actor, '[TEST] Empty editor delivery audience');
         $campaign = $campaigns->create($actor, '[TEST] Image editor isolated delivery', $version['id'], [$list]);

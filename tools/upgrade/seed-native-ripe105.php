@@ -6,7 +6,7 @@ if ('1' !== getenv('EMAILER_ISOLATED_REHEARSAL')) {
     throw new RuntimeException('Native fixture is isolated-only.');
 }
 $sourceVersion = getenv('EMAILER_REHEARSAL_NATIVE_SOURCE') ?: '1.0.6';
-if (!in_array($sourceVersion, ['1.0.5', '1.0.6', '1.1.0', '1.2.1', '1.2.2', '1.3.0', '1.3.1', '1.3.2', '1.3.3', '1.3.4', '1.3.5', '1.3.12', '1.3.13', '1.3.14', '1.3.15', '1.3.16'], true)) {
+if (!in_array($sourceVersion, ['1.0.5', '1.0.6', '1.1.0', '1.2.1', '1.2.2', '1.3.0', '1.3.1', '1.3.2', '1.3.3', '1.3.4', '1.3.5', '1.3.12', '1.3.13', '1.3.14', '1.3.15', '1.3.16', '1.3.17'], true)) {
     throw new RuntimeException('Unsupported isolated native source.');
 }
 require '/rehearsal/source-releases/'.$sourceVersion.'/vendor/autoload.php';
@@ -31,7 +31,7 @@ foreach ([$contact, $other] as $i => $id) {
 $c->insert('email_template', ['id' => $template, 'name' => 'Native preserved template', 'status' => 'published', 'published_version_id' => null, 'created_at' => $n, 'updated_at' => $n, 'archived_at' => null]);
 $c->insert('template_version', ['id' => $version, 'template_id' => $template, 'version_number' => 1, 'subject' => 'Native {{ contact.first_name }}', 'preheader' => null, 'html_body' => '<p>Native {{ contact.first_name }}</p>', 'text_body' => 'Native {{ contact.first_name }}', 'merge_fields_json' => '["contact.first_name"]', 'link_manifest_json' => '[]', 'content_sha256' => hash('sha256', 'synthetic-native-content'), 'created_by' => $owner, 'created_at' => $n, 'published_at' => $n]);
 $c->update('email_template', ['published_version_id' => $version], ['id' => $template]);
-if (in_array($sourceVersion, ['1.3.14', '1.3.15', '1.3.16'], true)) {
+if (in_array($sourceVersion, ['1.3.14', '1.3.15', '1.3.16', '1.3.17'], true)) {
     $c->executeStatement('INSERT INTO campaign_template_revision SELECT * FROM template_version WHERE id = ?', [$version]);
 }
 $c->insert('campaign', ['id' => $campaign, 'name' => 'Native paused audience', 'template_version_id' => $version, 'state' => 'paused', 'scheduled_at' => null, 'approved_at' => $n, 'approved_by' => $owner, 'approval_waived_test' => 1, 'rsvp_enabled' => 0, 'operation_version' => 3, 'created_by' => $owner, 'created_at' => $n, 'updated_at' => $n, 'messages_per_minute' => null, 'rate_window_started_at' => null, 'rate_window_count' => 0]);

@@ -88,7 +88,7 @@ const snapshot = async name => {
     await page.locator('[data-template-enhanced=true]').waitFor();
     const values = { name: 'Autumn content ' + Date.now(), subject: 'Hello {{ first_name }}', preheader: 'A useful preheader', html_body: '<p>Newsletter</p>\n<p>{{ unsupported }}</p>', text_body: 'A retained plain-text alternative.' };
     for (const [name, value] of Object.entries(values)) await page.locator('[data-template-editor] [name=' + name + ']').fill(value);
-    assert.equal(await page.locator('[data-template-save]').innerText(), 'Save template draft');
+    assert.equal(await page.locator('[data-template-save]').innerText(), 'Save template');
     await page.locator('[data-template-save]').click(); await page.locator('[data-template-error]:not([hidden])').waitFor();
     assert.match(await page.locator('[data-template-error]').innerText(), /Subject · line 1.*\{\{ first_name \}\}.*recipient.first_name/);
     for (const [name, value] of Object.entries(values)) assert.equal(await page.locator('[data-template-editor] [name=' + name + ']').inputValue(), value);
@@ -128,7 +128,7 @@ const snapshot = async name => {
     record('URL placeholder inserts its supported raw token into Plain text without changing HTML');
     await snapshot('template-placeholder-controls-desktop');
     await page.locator('[data-template-save]').click(); await page.waitForURL('**/admin/templates/*/edit?return_campaign=' + id);
-    record('Save template draft gives exact field placeholder line and correction; insert control preserves cursor and entries');
+    record('Save template gives exact field placeholder line and correction; insert control preserves cursor and entries');
     phase = 'return refreshes choices and retains saved audience';
     await page.locator('[data-campaign-return]').click(); await ready();
     assert.equal(await field('name').inputValue(), 'Autumn newsletter'); assert.equal(await field('messages_per_minute').inputValue(), '19');
@@ -201,9 +201,9 @@ const snapshot = async name => {
     await page.locator('[data-progress-updated]').filter({ hasText: 'Updated ' }).waitFor();
     assert.equal(await page.locator('[data-campaign-state]').getAttribute('data-state'), 'draft');
     assert.doesNotMatch(await page.locator('[data-progress-feedback]').innerText(), /unavailable/i);
-    assert.equal(await page.locator('form[action$="/review"] button').isDisabled(), true);
+    assert.equal(await page.locator('form[action$="/review"] button').isDisabled(), false);
     await snapshot('campaign-saved-summary-desktop');
-    record('Campaign summary live polling keeps a healthy draft badge and blocks review of unpublished content');
+    record('Campaign summary live polling keeps a healthy draft badge and allows review with a saved template');
     assert.deepEqual(runtimeErrors, []); result.status = 'PASS';
     console.log(config.edition + ' campaign browser regressions PASS (' + result.cases.length + ' cases).');
  } catch {

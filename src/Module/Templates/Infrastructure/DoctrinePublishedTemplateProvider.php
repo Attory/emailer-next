@@ -19,10 +19,10 @@ final readonly class DoctrinePublishedTemplateProvider implements PublishedTempl
             throw new \InvalidArgumentException('Template version is invalid.');
         }
         $row = !$retained
-            ? $this->connection->fetchAssociative("SELECT v.id, v.subject, v.preheader, v.html_body, v.text_body, v.merge_fields_json, v.link_manifest_json, v.content_sha256 FROM template_version v INNER JOIN email_template t ON t.id = v.template_id WHERE v.id = ? AND v.published_at IS NOT NULL AND t.status = 'published'", [$versionId])
-            : $this->connection->fetchAssociative("SELECT v.id, v.subject, v.preheader, v.html_body, v.text_body, v.merge_fields_json, v.link_manifest_json, v.content_sha256 FROM campaign_template_revision v INNER JOIN email_template t ON t.id = v.template_id WHERE v.id = ? AND v.published_at IS NOT NULL AND t.status = 'published'", [$versionId]);
+            ? $this->connection->fetchAssociative("SELECT v.id, v.subject, v.preheader, v.html_body, v.text_body, v.merge_fields_json, v.link_manifest_json, v.content_sha256 FROM template_version v INNER JOIN email_template t ON t.published_version_id = v.id WHERE v.id = ? AND t.status <> 'archived'", [$versionId])
+            : $this->connection->fetchAssociative("SELECT v.id, v.subject, v.preheader, v.html_body, v.text_body, v.merge_fields_json, v.link_manifest_json, v.content_sha256 FROM campaign_template_revision v INNER JOIN email_template t ON t.id = v.template_id WHERE v.id = ? AND t.status <> 'archived'", [$versionId]);
         if (false === $row || !\is_string($row['id']) || !\is_string($row['subject']) || !\is_string($row['html_body']) || !\is_string($row['text_body']) || !\is_string($row['merge_fields_json']) || !\is_string($row['content_sha256'])) {
-            throw new \InvalidArgumentException('Published template version is unavailable.');
+            throw new \InvalidArgumentException('Saved template is unavailable.');
         }
         $fields = json_decode($row['merge_fields_json'], true, 32, JSON_THROW_ON_ERROR);
         if (!\is_array($fields) || [] !== array_filter($fields, static fn (mixed $field): bool => !\is_string($field))) {

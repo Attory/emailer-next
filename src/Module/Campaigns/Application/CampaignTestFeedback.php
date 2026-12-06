@@ -28,7 +28,7 @@ final class CampaignTestFeedback
                 'smtp_tls' => 'The secure SMTP connection failed. Ask an Owner to check the SMTP hostname, encryption and certificate in Mail settings.',
                 'smtp_connect' => 'The SMTP server could not be reached. Ask an Owner to check its hostname, port and connectivity before requesting another test.',
                 'smtp_rejected' => 'The SMTP server rejected the test. Ask an Owner to check sender and recipient restrictions and the mail-server logs.',
-                'prepare' => 'The test could not be prepared. Check the published template and Mail settings, then review Doctor.',
+                'prepare' => 'The test could not be prepared. Check the saved template and Mail settings, then review Doctor.',
                 'queue' => 'The test could not be queued. Ask the server operator to check the queue and worker; this test will not be retried automatically.',
                 'ambiguous' => 'SMTP acceptance could not be confirmed. Check the destination mailbox and ask the server operator to trace the test before considering another send. It will not be retried automatically.',
                 default => 'The test failed. Ask an Owner to check Mail settings and Doctor and have the server operator inspect the failure. It will not be retried automatically.',

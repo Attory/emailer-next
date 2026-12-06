@@ -875,7 +875,7 @@ final class Phase6CampaignDeliveryTest extends KernelTestCase
         self::assertNotEmpty($versions);
         $versionId = $versions[0]['id'];
         self::assertIsString($versionId);
-        $templates->publish($actor, $templateId, $versionId);
+        self::assertContains($versionId, array_column($templates->campaignOptions($actor), 'id'));
         $campaigns = $this->phase4Service(CampaignManager::class);
         $campaignId = $campaigns->create($actor, 'Phase 6 campaign', $versionId, [$listId]);
 

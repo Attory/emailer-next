@@ -34,7 +34,6 @@ const insertionContext = (html, position) => {
 class TemplateEditor {
     constructor(form) {
         this.form = form;
-        this.publication = form.nextElementSibling;
         this.html = this.q('[name=html_body]');
         this.base = JSON.stringify(this.values());
         this.forcedDirty = form.dataset.editorUnsaved === 'true';
@@ -99,7 +98,7 @@ class TemplateEditor {
                 if (this.q('[data-template-import-file]').files?.[0] !== file || this.html.value !== previous) { this.message('[data-template-error]', 'The HTML changed while the file was read. Your newer content is kept. Choose Import HTML again when ready.'); return; }
                 if (previous.trim() && !window.confirm('Replace the HTML field with this file? Other template fields will be kept.')) return;
                 this.html.value = text; this.html.focus(); this.html.setSelectionRange(0, 0); this.schedule();
-                this.message('[data-template-error]', ''); this.message('[data-template-notice]', 'HTML imported into the editor. Review it, then choose Save template draft. Nothing was published.');
+                this.message('[data-template-error]', ''); this.message('[data-template-notice]', 'HTML imported into the editor. Review it, then choose Save template. Nothing has been saved.');
             } catch { this.message('[data-template-error]', 'The HTML file could not be read as UTF-8 text. Save it as UTF-8 and retry. Your current content is unchanged.'); }
             finally { this.importing = false; this.controls(); }
         });
@@ -172,7 +171,6 @@ class TemplateEditor {
         this.q('[data-template-import]').disabled = busy;
         this.q('[data-template-save]').disabled = busy;
         this.q('[data-template-preview]').disabled = this.recoveryPending || this.importing;
-        this.publication.querySelector('button').disabled = busy || this.dirty();
         this.q('[data-template-upload]').disabled = busy;
         this.q('[data-template-retry]').disabled = busy;
         this.q('[data-template-cancel-upload]').hidden = !this.uploading;
@@ -197,7 +195,7 @@ class TemplateEditor {
             const encoded = JSON.stringify(draft);
             if (encoded.length > 2_000_000) throw new Error('Recovery size exceeded.');
             this.storage.setItem(this.key, encoded);
-            this.message('[data-template-draft-status]', 'Unsaved changes. A recovery copy is kept in this browser tab; choose Save template draft to store it.');
+            this.message('[data-template-draft-status]', 'Unsaved changes. A recovery copy is kept in this browser tab; choose Save template to store it.');
             return true;
         } catch {
             if (this.dirty()) this.message('[data-template-draft-status]', 'Unsaved changes. Browser recovery is unavailable; save or copy your content before leaving.');
@@ -246,7 +244,7 @@ class TemplateEditor {
             this.html.setSelectionRange(start, end, ['forward', 'backward', 'none'].includes(cursor.direction) ? cursor.direction : 'none');
         }
         this.persist();
-        this.message('[data-template-notice]', 'Recovery copy restored. It has not been saved or published.');
+        this.message('[data-template-notice]', 'Recovery copy restored. It has not been saved.');
     }
 
     asset(value) {
@@ -327,7 +325,7 @@ class TemplateEditor {
             return;
         }
         this.message('[data-template-image-error]', '');
-        this.message('[data-template-notice]', 'Image inserted at the HTML cursor. Choose Save template draft when ready.');
+        this.message('[data-template-notice]', 'Image inserted at the HTML cursor. Choose Save template when ready.');
         this.persist();
     }
 
@@ -428,13 +426,9 @@ class TemplateEditor {
             if (!response.ok || body.saved !== true) { this.message('[data-template-error]', errors(body, 'The save was not confirmed. Your entries are still here. Check Templates in another tab before retrying.')); return; }
             const next = body.next_editor;
             if (!next || !UUID.test(next.id) || next.key !== 'edit-' + next.id
-                || typeof next.token !== 'string' || !next.token || next.token.length > 1024
-                || typeof next.publish_token !== 'string' || !next.publish_token || next.publish_token.length > 1024) throw new Error('Invalid save receipt.');
+                || typeof next.token !== 'string' || !next.token || next.token.length > 1024) throw new Error('Invalid save receipt.');
             const url = new URL(next.url, location.href);
-            const publish = new URL(next.publish_url, location.href);
-            if (url.origin !== location.origin || url.pathname !== '/admin/templates/' + next.id + '/edit'
-                || publish.origin !== location.origin || !/^\/admin\/templates\/[a-f0-9-]{36}\/versions\/[a-f0-9-]{36}\/publish$/.test(publish.pathname)
-                || publish.pathname.split('/')[3] !== next.id) throw new Error('Invalid continuation.');
+            if (url.origin !== location.origin || url.pathname !== '/admin/templates/' + next.id + '/edit') throw new Error('Invalid continuation.');
             const previousKey = this.key;
             this.base = snapshot;
             this.forcedDirty = false;
@@ -444,9 +438,6 @@ class TemplateEditor {
             this.q('[name=_token]').value = next.token;
             this.q('[name=_editor_kind]').value = 'edit';
             this.q('[name=_editor_id]').value = next.id;
-            this.publication.action = publish.href;
-            this.publication.elements.namedItem('_token').value = next.publish_token;
-            this.publication.hidden = false;
             const heading = document.querySelector('[data-template-heading]');
             if (heading) {
                 heading.textContent = 'Edit template';
@@ -467,7 +458,7 @@ class TemplateEditor {
             this.q('[data-template-saved-html]').value = typeof body.saved_html === 'string' ? body.saved_html : '';
             report.hidden = !formatting.length;
             report.open = !!formatting.length;
-            const notice = formatting.length ? 'Draft saved with formatting changes.' : 'Template draft saved.';
+            const notice = formatting.length ? 'Template saved with formatting changes.' : 'Template saved.';
             this.message('[data-template-notice]', notice + (this.dirty() ? ' You have newer unsaved edits here.' : ''));
         } catch {
             this.message('[data-template-error]', 'The save could not be confirmed. Your entries are still here. Check your connection and open Templates in another tab before retrying.');

@@ -39,10 +39,10 @@ as CI and native packages do. Its built-in test server sets the same front
 controller variables as Apache/FPM so this directory cannot change routed image
 URLs into a different application base path.
 
-Upload/save acceptance first compares publication, campaign, queue, delivery
-and sink counts against its unchanged baseline. Only then does a separate,
-explicit synthetic campaign-test stage publish its test version, create a
-draft campaign and request one queued test message. A real worker and SMTP
+Upload/save acceptance verifies that the template is saved and selectable and
+that campaign, queue, delivery and sink counts match the baseline. A separate
+synthetic campaign-test stage creates a draft campaign with the saved template
+and requests one queued test message. A real worker and SMTP
 transport deliver that one message to the sink. The captured MIME must contain
 the canonical HTTPS uploaded image; public bytes must match the saved digest.
 No campaign is approved and no newsletter recipients are materialized.

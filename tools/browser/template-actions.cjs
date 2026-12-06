@@ -23,7 +23,7 @@ let browser, phase = 'launch';
         await page.goto(config.url + '/admin/templates');
         await page.locator('[data-template-enhanced=true]').waitFor();
         const field = name => page.locator('[data-template-editor] [name=' + name + ']');
-        const save = async (notice = 'Template draft saved.') => {
+        const save = async (notice = 'Template saved.') => {
             const [response] = await Promise.all([
                 page.waitForResponse(response => response.request().method() === 'POST' && /\/admin\/templates\/.*(?:create|edit)$/.test(new URL(response.url()).pathname)),
                 page.locator('[data-template-save]').click(),
@@ -69,7 +69,7 @@ let browser, phase = 'launch';
         result.cases.push({ name: phase, status: 'PASS' });
 
         phase = 'save a new template';
-        const receipt = await save('Draft saved with formatting changes.');
+        const receipt = await save('Template saved with formatting changes.');
         assert(receipt.formatting.some(item => item.kind === 'removed' && item.message.includes('position')));
         assert.equal(await field('html_body').inputValue(), html);
         assert.equal(await page.locator('[data-template-saved-html]').inputValue(), receipt.saved_html);
@@ -104,7 +104,7 @@ let browser, phase = 'launch';
         assert.equal(await saved.locator('[name=html_body]').inputValue(), '<p>Edited body.</p>');
         await saved.goto(config.url + copyPath);
         assert.equal(await saved.locator('[name=html_body]').inputValue(), '<p>Separate copy.</p>');
-        assert(await saved.getByRole('button', { name: 'Publish saved draft', exact: true }).isEnabled());
+        assert.equal(await saved.locator('[data-template-publication]').count(), 0);
         await saved.close();
         result.cases.push({ name: phase, status: 'PASS' });
 
