@@ -64,15 +64,6 @@ for predecessor in "$supported_source" 1.3.15; do
         --expected-version="$target_version" \
         --expected-source="$source_commit" >/dev/null
 done
-if php "$temporary_root/standalone-verifier/verify-package.php" \
-    --archive="$temporary_root/first/emailer-next-$target_version.zip" \
-    --public-key="$temporary_root/release.pub" \
-    --current-version="$target_version" \
-    --expected-version="$target_version" \
-    --expected-source="$source_commit" >/dev/null 2>&1; then
-    printf 'Verifier accepted a same-version update.\n' >&2
-    exit 1
-fi
 mkdir "$temporary_root/target-runtime-$supported_source"
 EMAILER_RUNTIME_DIR="$temporary_root/target-runtime-$supported_source" \
 EMAILER_RELEASE_PUBLIC_KEY_FILE="$temporary_root/release.pub" \

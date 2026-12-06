@@ -174,5 +174,21 @@ if [ "${EMAILER_REHEARSAL_NATIVE_POSTCORE_PAUSE:-0}" = 1 ]; then
     rehearsal_user=1000 run bash -euc 'set -a; source /rehearsal/runtime.env; set +a; php /rehearsal/source-releases/1.3.4/bin/console emailer:delivery:quiesce --no-interaction' >> "$log_root/preservation.log" 2>&1
 fi
 run bash /tools/tools/upgrade/finish-native-with-live-services.sh >> "$log_root/preservation.log" 2>&1
+if [ "$EMAILER_REHEARSAL_TARGET_VERSION" = 1.3.16 ]; then
+    # Metadata inspection intentionally allows verification of the current
+    # signed package. The mutating updater must reject an authenticated replay.
+    if run bash -euc '
+        set -a
+        source /rehearsal/updater.env
+        export EMAILER_UPDATE_SOURCE_VERSION="$EMAILER_REHEARSAL_TARGET_VERSION"
+        set +a
+        archive="/package/emailer-next-${EMAILER_REHEARSAL_TARGET_VERSION}.zip"
+        php /rehearsal/target/bin/console emailer:release:update "$archive" --source-package="$archive" --approved-target="$EMAILER_REHEARSAL_TARGET_VERSION" --no-interaction --no-ansi
+    ' >"$log_root/same-version.log" 2>&1; then
+        printf 'Updater accepted a same-version update.\n' >&2
+        exit 1
+    fi
+    grep -Fq 'Release downgrade or same-version update is not allowed.' "$log_root/same-version.log"
+fi
 verify_converted_functionality
 printf 'Actual native Ripe %s to %s update completed: %s\n' "$source_version" "$EMAILER_REHEARSAL_TARGET_VERSION" "$case_root"
