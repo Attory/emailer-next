@@ -195,13 +195,12 @@ final readonly class TemplateContentPolicy
                 throw new \InvalidArgumentException('Apply unsubscribe link formatting to the link itself.');
             }
         }
-        // The sanitizer permits only solid hexadecimal colours. The first one
-        // walking up the table hierarchy is the effective text or surface colour.
+        // The link has its own default foreground. Its background can come from an ancestor.
         $ink = null;
         $paper = null;
         for ($node = $anchor; $node instanceof \DOMElement; $node = $node->parentNode) {
             $style = $node->getAttribute('style');
-            if (null === $ink && 1 === preg_match('/(?:^|;)\s*color:(#[a-f0-9]{3,6});/i', $style, $match)) {
+            if ($node === $anchor && 1 === preg_match('/(?:^|;)\s*color:(#[a-f0-9]{3,6});/i', $style, $match)) {
                 $ink = $match[1];
             }
             if (null === $paper) {

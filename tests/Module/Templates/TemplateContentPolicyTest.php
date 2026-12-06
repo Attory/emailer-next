@@ -91,6 +91,7 @@ final class TemplateContentPolicyTest extends TestCase
     /** @return iterable<string, array{string, string}> */
     public static function unsafeTemplates(): iterable
     {
+        yield 'default link blue on dark surface' => ['Subject', '<table><tr><td bgcolor="#000" style="color:#fff"><a href="{{ unsubscribe_url }}">Unsubscribe</a></td></tr></table>'];
         yield 'concealed nested label' => ['Subject', '<p><a href="{{ unsubscribe_url }}"><span style="color:#ffffff">Unsubscribe</span></a></p>'];
         yield 'invisible unsubscribe' => ['Subject', '<table><tr><td bgcolor="#fff"><a href="{{ unsubscribe_url }}" style="color:#ffffff">Unsubscribe</a></td></tr></table>'];
         yield 'header injection' => ["Subject\r\nBcc: attacker@example.test", '<p>Text</p>'];
