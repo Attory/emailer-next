@@ -8,6 +8,10 @@ use App\Shared\TemplateFields;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
 
+/**
+ * @phpstan-type FormattingNotice array{kind: string, message: string}
+ * @phpstan-type PreparedTemplate array{html: string, text: string, fields: list<string>, links: list<string>, formatting: list<FormattingNotice>}
+ */
 final readonly class TemplateContentPolicy
 {
     public const FIELD_EXAMPLES = [
@@ -22,6 +26,17 @@ final readonly class TemplateContentPolicy
         'rsvp_url' => 'RSVP link (requires RSVP enabled)',
     ];
     private const URL_FIELDS = ['unsubscribe_url', 'view_in_browser_url', 'rsvp_url'];
+    private const LAYOUT_ATTRIBUTES = [
+        'bgcolor' => ['table', 'td', 'th'],
+        'width' => ['table', 'td', 'th', 'img'],
+        'height' => ['img'],
+        'align' => ['table', 'td', 'th'],
+        'valign' => ['td', 'th'],
+        'cellpadding' => ['table'],
+        'cellspacing' => ['table'],
+        'border' => ['table'],
+        'role' => ['table'],
+    ];
     private HtmlSanitizer $sanitizer;
 
     public function __construct()
@@ -49,15 +64,7 @@ final readonly class TemplateContentPolicy
             ->allowElement('td', ['colspan', 'rowspan'])
             ->allowElement('a', ['href', 'title'])
             ->allowElement('img', ['src', 'alt', 'width', 'height'])
-            ->allowAttribute('style', ['table', 'td', 'th', 'a', 'p', 'h1', 'h2', 'h3', 'span', 'strong', 'img'])
-            ->allowAttribute('bgcolor', ['table', 'td', 'th'])
-            ->allowAttribute('width', ['table', 'td', 'th', 'img'])
-            ->allowAttribute('align', ['table', 'td', 'th'])
-            ->allowAttribute('valign', ['td', 'th'])
-            ->allowAttribute('cellpadding', ['table'])
-            ->allowAttribute('cellspacing', ['table'])
-            ->allowAttribute('border', ['table'])
-            ->allowAttribute('role', ['table'])
+            ->allowAttribute('style', EmailPresentation::STYLE_ELEMENTS)
             ->withAttributeSanitizer(new EmailPresentation())
             ->forceAttribute('a', 'rel', 'noopener noreferrer')
             ->allowLinkSchemes(['https', 'mailto'])
@@ -66,10 +73,13 @@ final readonly class TemplateContentPolicy
             ->allowRelativeMedias(true)
             ->forceHttpsUrls()
             ->withMaxInputLength(200_000);
+        foreach (self::LAYOUT_ATTRIBUTES as $attribute => $elements) {
+            $config = $config->allowAttribute($attribute, $elements);
+        }
         $this->sanitizer = new HtmlSanitizer($config);
     }
 
-    /** @return array{html: string, text: string, fields: list<string>, links: list<string>} */
+    /** @return PreparedTemplate */
     public function prepare(string $subject, string $preheader, string $html, string $text): array
     {
         $this->headerText($subject, 200, false);
@@ -97,7 +107,8 @@ final readonly class TemplateContentPolicy
             $protected = preg_replace('/href\s*=\s*(["\'])\s*\{\{\s*'.preg_quote($field, '/').'\s*\}\}\s*\1/i', 'href="https://merge.invalid/'.$field.'"', $protected) ?? $protected;
         }
         $this->links($protected);
-        $this->images($protected);
+        $document = $this->document($protected);
+        $this->images($document);
         $sanitized = $this->sanitizer->sanitize($protected);
         foreach (self::URL_FIELDS as $field) {
             $sanitized = str_replace('https://merge.invalid/'.$field, '{{ '.$field.' }}', $sanitized);
@@ -105,7 +116,71 @@ final readonly class TemplateContentPolicy
         $links = $this->links($sanitized);
         $plain = '' !== trim($text) ? $this->plainText($text) : $this->plainText(html_entity_decode(strip_tags(str_replace(['</p>', '<br>', '<br/>', '<br />'], "\n", $sanitized)), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 
-        return ['html' => $sanitized, 'text' => $plain, 'fields' => $fields, 'links' => $links];
+        return ['html' => $sanitized, 'text' => $plain, 'fields' => $fields, 'links' => $links, 'formatting' => $this->formattingNotices($document)];
+    }
+
+    /** @return list<FormattingNotice> */
+    private function formattingNotices(\DOMDocument $document): array
+    {
+        $notices = [];
+        foreach ($document->getElementsByTagName('*') as $node) {
+            foreach ($this->elementNotices($node) as [$kind, $message]) {
+                if (isset($notices[$message])) {
+                    continue;
+                }
+                if (8 <= \count($notices)) {
+                    $notices[] = ['kind' => 'summary', 'message' => 'More formatting changed. Open the resulting HTML to see what was kept.'];
+
+                    return array_values($notices);
+                }
+                $notices[$message] = ['kind' => $kind, 'message' => $message];
+            }
+        }
+
+        return array_values($notices);
+    }
+
+    /** @return iterable<array{string, string}> */
+    private function elementNotices(\DOMElement $node): iterable
+    {
+        $tag = $node->tagName;
+        if ('style' === $tag) {
+            yield ['removed', 'Removed a <style> block. Use supported inline styles instead.'];
+
+            return;
+        }
+        $tag = 1 === preg_match('/\A[a-z0-9-]{1,40}\z/', $tag) ? $tag : 'element';
+        $where = ' on <'.$tag.'> (line '.$node->getLineNo().').';
+        if ($node->hasAttribute('class') && '' !== trim($node->getAttribute('class'))) {
+            yield ['removed', 'Removed a CSS class'.$where];
+        }
+        $style = $node->getAttribute('style');
+        if ('' !== trim($style)) {
+            if (!\in_array($tag, EmailPresentation::STYLE_ELEMENTS, true)) {
+                yield ['removed', 'Removed inline styles'.$where];
+            } else {
+                foreach (EmailPresentation::declarations($style) as $declaration) {
+                    $label = '' === $declaration['property'] ? 'an unsupported CSS declaration' : $declaration['property'];
+                    if (null === $declaration['safe']) {
+                        yield ['removed', 'Removed '.$label.$where];
+                    } elseif ($declaration['changed']) {
+                        yield ['normalized', 'Normalised '.$label.$where];
+                    }
+                }
+            }
+        }
+        foreach (self::LAYOUT_ATTRIBUTES as $attribute => $elements) {
+            if (!$node->hasAttribute($attribute)) {
+                continue;
+            }
+            $value = $node->getAttribute($attribute);
+            $result = \in_array($tag, $elements, true) ? EmailPresentation::attribute($attribute, $value) : null;
+            if (null === $result) {
+                yield ['removed', 'Removed '.$attribute.$where];
+            } elseif ($result !== $value && $result !== trim($value)) {
+                yield ['normalized', 'Normalised '.$attribute.$where];
+            }
+        }
     }
 
     /** @param array<string, string> $data */
@@ -154,16 +229,8 @@ final readonly class TemplateContentPolicy
     /** @return list<string> */
     private function links(string $html): array
     {
-        $document = new \DOMDocument();
-        $previous = libxml_use_internal_errors(true);
-        try {
-            $document->loadHTML('<meta charset="utf-8">'.$html, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NONET);
-        } finally {
-            libxml_clear_errors();
-            libxml_use_internal_errors($previous);
-        }
         $links = [];
-        foreach ($document->getElementsByTagName('a') as $anchor) {
+        foreach ($this->document($html)->getElementsByTagName('a') as $anchor) {
             $href = $anchor->getAttribute('href');
             if ('' === $href) {
                 continue;
@@ -200,15 +267,11 @@ final readonly class TemplateContentPolicy
         $paper = null;
         for ($node = $anchor; $node instanceof \DOMElement; $node = $node->parentNode) {
             $style = $node->getAttribute('style');
-            if ($node === $anchor && 1 === preg_match('/(?:^|;)\s*color:(#[a-f0-9]{3,6});/i', $style, $match)) {
-                $ink = $match[1];
+            if ($node === $anchor) {
+                $ink = $this->lastColour($style, 'color');
             }
             if (null === $paper) {
-                if (1 === preg_match('/(?:^|;)\s*background-color:(#[a-f0-9]{3,6});/i', $style, $match)) {
-                    $paper = $match[1];
-                } elseif ($node->hasAttribute('bgcolor')) {
-                    $paper = $node->getAttribute('bgcolor');
-                }
+                $paper = $this->lastColour($style, 'background-color') ?? EmailColors::hex($node->getAttribute('bgcolor'));
             }
         }
         if (null === $ink && null === $paper) {
@@ -219,6 +282,13 @@ final readonly class TemplateContentPolicy
         if ((max($a, $b) + 0.05) / (min($a, $b) + 0.05) < 4.5) {
             throw new \InvalidArgumentException('Choose a readable colour for the unsubscribe link against its background.');
         }
+    }
+
+    private function lastColour(string $style, string $property): ?string
+    {
+        preg_match_all('/(?:^|;)\s*'.$property.':(#[a-f0-9]{3}(?:[a-f0-9]{3})?)(?=;|$)/i', $style, $matches);
+
+        return [] === $matches[1] ? null : $matches[1][array_key_last($matches[1])];
     }
 
     private function luminance(string $hex): float
@@ -236,7 +306,7 @@ final readonly class TemplateContentPolicy
         return 0.2126 * $channels[0] + 0.7152 * $channels[1] + 0.0722 * $channels[2];
     }
 
-    private function images(string $html): void
+    private function document(string $html): \DOMDocument
     {
         $document = new \DOMDocument();
         $previous = libxml_use_internal_errors(true);
@@ -246,6 +316,12 @@ final readonly class TemplateContentPolicy
             libxml_clear_errors();
             libxml_use_internal_errors($previous);
         }
+
+        return $document;
+    }
+
+    private function images(\DOMDocument $document): void
+    {
         foreach ($document->getElementsByTagName('img') as $image) {
             if (1 !== preg_match('#^/template-assets/[a-f0-9]{48}\.(?:jpg|png|webp)$#', $image->getAttribute('src'))) {
                 throw new \InvalidArgumentException('Template image source is invalid.');

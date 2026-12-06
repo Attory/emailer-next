@@ -1,3 +1,21 @@
 {% extends 'admin/layout.html.twig' %}
 {% block title %}Synthetic template preview — Emailer Next{% endblock %}
-{% block admin_body %}{% if error is defined %}<h1>Template preview</h1><p class="alert" role="alert">{{ error }}</p>{% else %}<h1>[SYNTHETIC PREVIEW] {{ preview.subject }}</h1><p>{{ preview.preheader }}</p><section data-email-canvas aria-label="Sanitized synthetic HTML preview">{{ preview.html_body|raw }}</section><h2>Plain text</h2><pre>{{ preview.text_body }}</pre><p>No contact record or live recipient data was used.</p>{% endif %}{% endblock %}
+{% block stylesheets %}{{ parent() }}<link rel="stylesheet" href="{{ asset('styles/template-editor.css') }}">{% endblock %}
+{% block admin_body %}
+{% if error is defined %}
+    <h1>Template preview</h1><p class="alert" role="alert">{{ error }}</p>
+{% else %}
+    <h1>[SYNTHETIC PREVIEW] {{ preview.subject }}</h1><p>{{ preview.preheader }}</p>
+    {% if preview.formatting|default([]) %}
+        <details open>
+            <summary>Formatting changes in this preview</summary>
+            <ul>{% for notice in preview.formatting %}<li>{{ notice.message }}</li>{% endfor %}</ul>
+            <label>Prepared HTML <textarea readonly rows="6">{{ preview.prepared_html }}</textarea></label>
+        </details>
+    {% endif %}
+    {% set canvas %}<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src-attr 'unsafe-inline'; form-action 'none'; base-uri 'none'"><title>Email preview</title></head><body>{{ preview.html_body|raw }}</body></html>{% endset %}
+    <iframe class="template-email-preview" data-email-canvas title="Sanitized synthetic HTML preview" sandbox="" referrerpolicy="no-referrer" srcdoc="{{ canvas|e('html_attr') }}"></iframe>
+    <h2>Plain text</h2><pre>{{ preview.text_body }}</pre>
+    <p>No contact record or live recipient data was used.</p>
+{% endif %}
+{% endblock %}

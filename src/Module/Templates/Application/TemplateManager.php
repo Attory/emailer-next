@@ -16,6 +16,10 @@ use App\Shared\TemplateFields;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 
+/**
+ * @phpstan-import-type PreparedTemplate from TemplateContentPolicy
+ * @phpstan-import-type FormattingNotice from TemplateContentPolicy
+ */
 final readonly class TemplateManager implements CampaignTemplatePreparation
 {
     private const SYNTHETIC = [
@@ -49,16 +53,25 @@ final readonly class TemplateManager implements CampaignTemplatePreparation
     public function create(AdministrativeActor $actor, string $name, string $subject, string $preheader, string $html, string $text): string
     {
         $this->authorization->assertAtLeastRank($actor, AdministrativeAccessLevel::Operator, 'templates.create');
-        $name = $this->name($name);
+
+        return $this->createPrepared($actor, $this->name($name), $subject, $preheader, $this->content->prepare($subject, $preheader, $html, $text))['id'];
+    }
+
+    /** @param PreparedTemplate $prepared
+     * @return array{id: string, version: string}
+     */
+    private function createPrepared(AdministrativeActor $actor, string $name, string $subject, string $preheader, array $prepared): array
+    {
         $templateId = Identity::uuidV7();
-        $this->connection->transactional(function () use ($actor, $name, $subject, $preheader, $html, $text, $templateId): void {
+
+        return $this->connection->transactional(function () use ($actor, $name, $subject, $preheader, $prepared, $templateId): array {
             $now = Identity::now();
             $this->connection->insert('email_template', ['id' => $templateId, 'name' => $name, 'status' => 'draft', 'published_version_id' => null, 'created_at' => $now, 'updated_at' => $now, 'archived_at' => null]);
-            $this->insertVersion($actor, $templateId, 1, $subject, $preheader, $html, $text);
+            $version = $this->insertVersion($actor, $templateId, 1, $subject, $preheader, $prepared);
             $this->audit->append(new AuditRecord($actor->id(), 'template.created', $templateId, 'success'));
-        });
 
-        return $templateId;
+            return ['id' => $templateId, 'version' => $version];
+        });
     }
 
     /** @return list<array<string, mixed>> */
@@ -74,8 +87,15 @@ final readonly class TemplateManager implements CampaignTemplatePreparation
     {
         $this->authorization->assertAtLeastRank($actor, AdministrativeAccessLevel::Operator, 'templates.version.create');
         $this->assertUuid($templateId);
+
+        return $this->addPreparedVersion($actor, $templateId, $subject, $preheader, $this->content->prepare($subject, $preheader, $html, $text));
+    }
+
+    /** @param PreparedTemplate $prepared */
+    private function addPreparedVersion(AdministrativeActor $actor, string $templateId, string $subject, string $preheader, array $prepared): string
+    {
         $versionId = '';
-        $this->connection->transactional(function () use ($actor, $templateId, $subject, $preheader, $html, $text, &$versionId): void {
+        $this->connection->transactional(function () use ($actor, $templateId, $subject, $preheader, $prepared, &$versionId): void {
             $template = $this->connection->fetchAssociative('SELECT status, published_version_id FROM email_template WHERE id = ? FOR UPDATE', [$templateId]);
             if (false === $template || 'archived' === $template['status']) {
                 throw new \InvalidArgumentException('Template is unavailable.');
@@ -85,7 +105,7 @@ final readonly class TemplateManager implements CampaignTemplatePreparation
                 throw new \UnexpectedValueException('Template version number is invalid.');
             }
             $number = 1 + (int) $storedNumber;
-            $versionId = $this->insertVersion($actor, $templateId, $number, $subject, $preheader, $html, $text);
+            $versionId = $this->insertVersion($actor, $templateId, $number, $subject, $preheader, $prepared);
             $this->pruneSuperseded($templateId, $versionId, $template['published_version_id']);
             $this->connection->update('email_template', ['updated_at' => Identity::now()], ['id' => $templateId]);
             $this->audit->append(new AuditRecord($actor->id(), 'template.version.created', $versionId, 'success', ['version_number' => $number]));
@@ -129,13 +149,15 @@ final readonly class TemplateManager implements CampaignTemplatePreparation
         return $row;
     }
 
-    /** @return array{id: string, version: string} */
+    /** @return array{id: string, version: string, formatting: list<FormattingNotice>, saved_html: string} */
     public function saveDraft(AdministrativeActor $actor, ?string $id, string $name, string $subject, string $preheader, string $html, string $text): array
     {
         $this->authorization->assertAtLeastRank($actor, AdministrativeAccessLevel::Operator, 'templates.edit');
         $name = $this->name($name);
+        $prepared = $this->content->prepare($subject, $preheader, $html, $text);
+        $details = ['formatting' => $prepared['formatting'], 'saved_html' => $prepared['html']];
 
-        return $this->connection->transactional(function () use ($actor, $id, $name, $subject, $preheader, $html, $text): array {
+        return $this->connection->transactional(function () use ($actor, $id, $name, $subject, $preheader, $prepared, $details): array {
             if (null !== $id) {
                 $this->assertUuid($id);
                 $template = $this->connection->fetchAssociative('SELECT status, name = ? AS same_name FROM email_template WHERE id = ? FOR UPDATE', [$name, $id]);
@@ -143,15 +165,16 @@ final readonly class TemplateManager implements CampaignTemplatePreparation
                     throw new \InvalidArgumentException('Template is unavailable.');
                 }
                 if (1 === $template['same_name'] || '1' === $template['same_name']) {
-                    $version = $this->addVersion($actor, $id, $subject, $preheader, $html, $text);
+                    $this->authorization->assertAtLeastRank($actor, AdministrativeAccessLevel::Operator, 'templates.version.create');
+                    $version = $this->addPreparedVersion($actor, $id, $subject, $preheader, $prepared);
                     $this->audit->append(new AuditRecord($actor->id(), 'template.edited', $id, 'success'));
 
-                    return ['id' => $id, 'version' => $version];
+                    return ['id' => $id, 'version' => $version] + $details;
                 }
             }
-            $id = $this->create($actor, $name, $subject, $preheader, $html, $text);
+            $this->authorization->assertAtLeastRank($actor, AdministrativeAccessLevel::Operator, 'templates.create');
 
-            return ['id' => $id, 'version' => $this->stringValue($this->draftInfo($actor, $id)['version_id'])];
+            return $this->createPrepared($actor, $name, $subject, $preheader, $prepared) + $details;
         });
     }
 
@@ -246,7 +269,7 @@ final readonly class TemplateManager implements CampaignTemplatePreparation
         $subject = '' === trim($subject) ? 'Untitled template' : $subject;
         $prepared = $this->content->prepare($subject, $preheader, $html, $text);
 
-        return $this->renderPreview(['subject' => $subject, 'preheader' => $preheader, 'html_body' => $prepared['html'], 'text_body' => $prepared['text']]);
+        return $this->renderPreview(['subject' => $subject, 'preheader' => $preheader, 'html_body' => $prepared['html'], 'text_body' => $prepared['text'], 'formatting' => $prepared['formatting'], 'prepared_html' => $prepared['html']]);
     }
 
     /**
@@ -278,9 +301,9 @@ final readonly class TemplateManager implements CampaignTemplatePreparation
         $this->audit->append(new AuditRecord($actor->id(), 'template.test.validated', $versionId, 'success', ['transport' => 'fake_only']));
     }
 
-    private function insertVersion(AdministrativeActor $actor, string $templateId, int $number, string $subject, string $preheader, string $html, string $text): string
+    /** @param PreparedTemplate $prepared */
+    private function insertVersion(AdministrativeActor $actor, string $templateId, int $number, string $subject, string $preheader, array $prepared): string
     {
-        $prepared = $this->content->prepare($subject, $preheader, $html, $text);
         $id = Identity::uuidV7();
         $digest = hash('sha256', implode("\0", [$subject, $preheader, $prepared['html'], $prepared['text'], json_encode($prepared['fields'], JSON_THROW_ON_ERROR), json_encode($prepared['links'], JSON_THROW_ON_ERROR)]));
         $this->connection->insert('template_version', [

@@ -420,6 +420,7 @@ class TemplateEditor {
         const snapshot = JSON.stringify(this.values());
         this.persist(); this.saving = true; this.controls(); this.message('[data-template-error]', '');
         this.message('[data-template-notice]', '');
+        this.q('[data-template-formatting]').hidden = true;
         const data = new FormData(this.form); data.delete('image');
         try {
             const response = await fetch(this.form.action, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' }, body: data });
@@ -455,7 +456,19 @@ class TemplateEditor {
             history.replaceState(history.state, '', url.href);
             if (this.persist() && previousKey !== this.key) { try { this.storage?.removeItem(previousKey); } catch { /* Keep recovery local to this tab. */ } }
             if (!this.dirty()) this.message('[data-template-draft-status]', '');
-            this.message('[data-template-notice]', this.dirty() ? 'Template draft saved. You have newer unsaved edits here.' : 'Template draft saved.');
+            const formatting = Array.isArray(body.formatting) ? body.formatting.slice(0, 9).filter(item => typeof item?.message === 'string') : [];
+            const report = this.q('[data-template-formatting]');
+            const items = formatting.map(item => {
+                const li = document.createElement('li');
+                li.textContent = item.message;
+                return li;
+            });
+            this.q('[data-template-formatting-list]').replaceChildren(...items);
+            this.q('[data-template-saved-html]').value = typeof body.saved_html === 'string' ? body.saved_html : '';
+            report.hidden = !formatting.length;
+            report.open = !!formatting.length;
+            const notice = formatting.length ? 'Draft saved with formatting changes.' : 'Template draft saved.';
+            this.message('[data-template-notice]', notice + (this.dirty() ? ' You have newer unsaved edits here.' : ''));
         } catch {
             this.message('[data-template-error]', 'The save could not be confirmed. Your entries are still here. Check your connection and open Templates in another tab before retrying.');
         } finally { this.saving = false; this.controls(); }

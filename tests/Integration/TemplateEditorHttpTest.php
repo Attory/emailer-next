@@ -149,13 +149,27 @@ final class TemplateEditorHttpTest extends WebTestCase
             self::assertSame(2, $afterEditUpload->filter('.template-image-thumbnail')->count());
             self::assertSame($values['name'], $database->fetchOne('SELECT name FROM email_template WHERE id = ?', [$templateId]));
 
-            $final = [...$edited, 'html_body' => '<p>Unpublished image draft.</p><img src="'.$assetUrl.'" alt="A descriptive image" width="32" height="16">'];
+            $final = [...$edited, 'html_body' => '<p style="color:navy;position:fixed">Unpublished image draft.</p><img src="'.$assetUrl.'" alt="A descriptive image" width="32" height="16">'];
+            $preview = $client->request('POST', '/admin/templates/preview-draft', [...$final,
+                '_preview_token' => self::token($afterEditUpload, '[name="_preview_token"]')], server: $server);
+            self::assertSame(200, $client->getResponse()->getStatusCode());
+            self::assertStringContainsString("style-src-attr 'unsafe-inline'", $client->getResponse()->headers->get('content-security-policy', ''));
+            $canvas = $preview->filter('iframe[data-email-canvas][sandbox=""]');
+            self::assertSame(1, $canvas->count());
+            self::assertStringContainsString('color:#000080;', (string) $canvas->attr('srcdoc'));
+            self::assertStringContainsString('Removed position', $preview->text());
+            self::assertSame(1, self::number($database->fetchOne('SELECT COUNT(*) FROM email_template')));
+
             $client->request('POST', $editUrl, [...$final,
                 '_token' => self::token($afterEditUpload, '[data-template-editor] [name="_token"]')],
                 server: [...$server, 'HTTP_ACCEPT' => 'application/json']);
             self::assertSame(200, $client->getResponse()->getStatusCode());
             $saved = self::responseArray($client->getResponse()->getContent());
             self::assertTrue($saved['saved']);
+            self::assertIsString($saved['saved_html']);
+            self::assertStringContainsString('color:#000080;', $saved['saved_html']);
+            self::assertStringNotContainsString('position:', $saved['saved_html']);
+            self::assertSame($saved['saved_html'], $database->fetchOne('SELECT v.html_body FROM template_version v INNER JOIN email_template t ON t.id = v.template_id WHERE t.name = ?', [$final['name']]));
             self::assertSame(1, self::number($database->fetchOne('SELECT COUNT(*) FROM template_version WHERE template_id = ?', [$templateId])));
             self::assertSame($values['name'], $database->fetchOne('SELECT name FROM email_template WHERE id = ?', [$templateId]));
             self::assertSame(1, self::number($database->fetchOne('SELECT COUNT(*) FROM email_template WHERE name = ? AND id <> ?', [$final['name'], $templateId])));
@@ -166,6 +180,7 @@ final class TemplateEditorHttpTest extends WebTestCase
             }
             $returned = $client->request('GET', '/admin/templates', server: $server);
             self::assertSame(200, $client->getResponse()->getStatusCode());
+            self::assertStringNotContainsString('style-src-attr', $client->getResponse()->headers->get('content-security-policy', ''));
             self::assertSame(2, $returned->filter('.template-image-thumbnail')->count());
         } finally {
             $database->rollBack();

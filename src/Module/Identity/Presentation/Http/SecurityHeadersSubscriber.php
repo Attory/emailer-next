@@ -22,7 +22,10 @@ final class SecurityHeadersSubscriber implements EventSubscriberInterface
         }
         $request = $event->getRequest();
         $response = $event->getResponse();
-        $response->headers->set('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
+        $route = $request->attributes->get('_route');
+        // Only the sandboxed synthetic email canvas renders sanitised inline declarations.
+        $previewStyles = \in_array($route, ['admin_template_preview', 'admin_template_preview_draft'], true) ? "; style-src-attr 'unsafe-inline'" : '';
+        $response->headers->set('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'".$previewStyles);
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('X-Frame-Options', 'DENY');
         $response->headers->set('Referrer-Policy', 'no-referrer');
@@ -31,7 +34,6 @@ final class SecurityHeadersSubscriber implements EventSubscriberInterface
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
 
-        $route = $request->attributes->get('_route');
         if (\is_string($route) && (str_starts_with($route, 'admin_') || str_starts_with($route, 'identity_'))) {
             $response->headers->set('Cache-Control', 'no-store, max-age=0, must-revalidate, private');
             $response->headers->set('Pragma', 'no-cache');
