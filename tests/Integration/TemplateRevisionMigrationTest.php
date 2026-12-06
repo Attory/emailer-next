@@ -105,10 +105,10 @@ final class TemplateRevisionMigrationTest extends KernelTestCase
             foreach ($campaigns as $before) {
                 $after = $connection->fetchAssociative('SELECT * FROM campaign WHERE id = ?', [$before['id']]);
                 self::assertIsArray($after);
-                if (in_array($before['state'], ['draft', 'review'], true)) {
+                if (\in_array($before['state'], ['draft', 'review'], true)) {
                     self::assertSame($versions[5], $after['template_version_id']);
                     self::assertSame('draft', $after['state']);
-                    self::assertSame(8, (int) $after['operation_version']);
+                    self::assertContains($after['operation_version'], [8, '8']);
                     self::assertNull($after['scheduled_at']);
                 } else {
                     self::assertSame($before, $after);

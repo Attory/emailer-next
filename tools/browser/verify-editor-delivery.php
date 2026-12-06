@@ -73,10 +73,9 @@ try {
         $phase = 'explicit synthetic campaign test request';
         $credentials = $read($directory.'/browser-fixture.json');
         $actor = $container->get(DoctrineUserProvider::class)->loadUserByIdentifier($credentials['email']);
-        // This deliberate publication is solely for the separately identified
-        // campaign test. Uploading and saving above published nothing.
-        if (!\in_array($version['id'], array_column($container->get(TemplateManager::class)->campaignOptions($actor), 'id'), true)) {
-            throw new \RuntimeException('Saved browser template is not selectable.');
+        // The saved template must already be available for the separate campaign test.
+        if (!in_array($version['id'], array_column($container->get(TemplateManager::class)->campaignOptions($actor), 'id'), true)) {
+            throw new RuntimeException('Saved browser template is not selectable.');
         }
         $campaigns = $container->get(CampaignManager::class);
         $list = $container->get(App\Module\Contacts\Application\ContactManager::class)->createList($actor, '[TEST] Empty editor delivery audience');
