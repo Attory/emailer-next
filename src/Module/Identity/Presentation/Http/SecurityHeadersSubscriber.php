@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace App\Module\Identity\Presentation\Http;
 
-use App\Shared\EmailCta;
-use App\Shared\ManagedTemplateImages;
+use App\Module\Templates\Application\SyntheticPreviewPolicy;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 final class SecurityHeadersSubscriber implements EventSubscriberInterface
 {
-    public function __construct(private readonly string $canonicalUri = '')
+    public function __construct(private readonly SyntheticPreviewPolicy $previewPolicy)
     {
     }
 
@@ -33,11 +32,7 @@ final class SecurityHeadersSubscriber implements EventSubscriberInterface
         $images = "img-src 'self' data:";
         if (\in_array($route, ['admin_template_preview', 'admin_template_preview_draft'], true)) {
             // srcdoc inherits this policy as well as applying its own restrictive policy.
-            $styles .= ' '.EmailCta::cspSource()."; style-src-attr 'unsafe-inline'";
-            $origin = ManagedTemplateImages::origin($this->canonicalUri);
-            if (null !== $origin) {
-                $images .= ' '.ManagedTemplateImages::cspSource($origin);
-            }
+            [$styles, $images] = $this->previewPolicy->parentSources($styles, $images);
         }
         $response->headers->set('Content-Security-Policy', "default-src 'self'; script-src 'self'; ".$styles.'; '.$images."; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
         $response->headers->set('X-Content-Type-Options', 'nosniff');

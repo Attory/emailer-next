@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace App\Module\Templates\Presentation\Http;
 
 use App\Module\Identity\Application\Contract\AdministrativeActor;
+use App\Module\Templates\Application\SyntheticPreviewPolicy;
 use App\Module\Templates\Application\TemplateAssetManager;
 use App\Module\Templates\Application\TemplateManager;
-use App\Shared\EmailCta;
-use App\Shared\ManagedTemplateImages;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
@@ -24,7 +23,7 @@ final class TemplatesController extends AbstractController
         private readonly TemplateManager $templates,
         private readonly TemplateAssetManager $assets,
         private readonly CsrfTokenManagerInterface $tokens,
-        private readonly string $canonicalUri = '',
+        private readonly SyntheticPreviewPolicy $previewPolicy,
     ) {
     }
 
@@ -184,15 +183,7 @@ final class TemplatesController extends AbstractController
         if (!\is_string($html)) {
             throw new \UnexpectedValueException('Template preview HTML is invalid.');
         }
-        $origin = ManagedTemplateImages::origin($this->canonicalUri);
-
-        return $this->render('admin/template-preview.html.twig', [
-            'preview' => $preview,
-            'canvas_html' => null === $origin ? $html : ManagedTemplateImages::absoluteUrls($html, static fn (): string => $origin),
-            'canvas_style' => EmailCta::styleElement($html),
-            'canvas_image_source' => ManagedTemplateImages::cspSource($origin),
-            'canvas_style_source' => EmailCta::cspSource(),
-        ], new Response(headers: ['Cache-Control' => 'private, no-store']));
+        return $this->render('admin/template-preview.html.twig', ['preview' => $preview] + $this->previewPolicy->canvas($html), new Response(headers: ['Cache-Control' => 'private, no-store']));
     }
 
     #[Route('/versions/{versionId}/test', name: 'admin_template_test', requirements: ['versionId' => '[0-9a-f-]{36}'], methods: ['POST'])]
