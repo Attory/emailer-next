@@ -187,7 +187,14 @@ durable, idempotent, and add-only in this phase. CSV imports use private random
 files, bounded streaming validation, content hashing, MariaDB candidate staging,
 safe row/reason reports, and a commit-time suppression recheck. Template HTML,
 links, headers, and exact non-evaluating merge fields are validated before an
-immutable version is stored; previews use synthetic data. Raster uploads are
+immutable version is stored; previews use synthetic data. Bounded inline email
+presentation supports opaque colours and ordinary table, type and spacing
+values. Declarations keep their order; URL-bearing CSS, author stylesheets and
+active markup remain excluded. The editor reports stripped or normalised
+formatting and offers the saved HTML separately. The preview renders in a
+sandboxed document without admin styles. Inline-style permission is confined
+to the template preview response, and the preview document blocks scripts,
+forms and external resources. Raster uploads are
 privately quarantined, content-detected, dimension-bounded, decoded, and
 re-encoded before random-name public placement.
 

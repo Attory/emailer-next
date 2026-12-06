@@ -27,3 +27,12 @@
 .template-editor > .template-placeholder-help { grid-column: 2; grid-row: auto; overflow-wrap: anywhere; }
 .template-placeholder-help code { white-space: pre-wrap; }
 @media (max-width: 900px) { .template-editor { display: block; } }
+
+.template-email-preview {
+    display: block;
+    width: 100%;
+    height: 65vh;
+    min-height: 20rem;
+    border: 1px solid #d6dfda;
+    background: white;
+}

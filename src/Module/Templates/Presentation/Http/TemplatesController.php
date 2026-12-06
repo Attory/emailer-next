@@ -56,7 +56,7 @@ final class TemplatesController extends AbstractController
         try {
             $saved = $this->templates->saveDraft($this->user(), null, ...$this->content($request));
 
-            return $this->saved($request, $saved['id'], $saved['version']);
+            return $this->saved($request, $saved);
         } catch (AccessDeniedException $exception) {
             throw $exception;
         } catch (\Throwable $exception) {
@@ -98,7 +98,7 @@ final class TemplatesController extends AbstractController
 
                 $saved = $this->templates->saveDraft($this->user(), $id, ...$this->content($request));
 
-                return $this->saved($request, $saved['id'], $saved['version']);
+                return $this->saved($request, $saved);
             } catch (AccessDeniedException $exception) {
                 throw $exception;
             } catch (\Throwable $exception) {
@@ -325,11 +325,15 @@ final class TemplatesController extends AbstractController
         return $this->renderCreateEditor($values, $message, $status);
     }
 
-    private function saved(Request $request, string $id, string $versionId): Response
+    /** @param array{id: string, version: string, formatting: list<array{kind: string, message: string}>, saved_html: string} $saved */
+    private function saved(Request $request, array $saved): Response
     {
+        $id = $saved['id'];
+        $versionId = $saved['version'];
+        $formatting = $saved['formatting'];
         $redirect = $this->generateUrl('admin_template_edit', ['id' => $id] + $this->campaignReturn($request));
         if ($this->wantsJson($request)) {
-            return $this->json(['saved' => true, 'next_editor' => [
+            return $this->json(['saved' => true, 'formatting' => $formatting, 'saved_html' => [] === $formatting ? null : $saved['saved_html'], 'next_editor' => [
                 'id' => $id,
                 'key' => 'edit-'.$id,
                 'url' => $redirect,
@@ -338,7 +342,10 @@ final class TemplatesController extends AbstractController
                 'publish_token' => $this->tokens->getToken('template-publish-'.$versionId)->getValue(),
             ]]);
         }
-        $this->addFlash('success', 'Template draft saved.');
+        if ([] !== $formatting) {
+            $this->addFlash('template_formatting', $formatting);
+        }
+        $this->addFlash('success', [] === $formatting ? 'Template draft saved.' : 'Draft saved with formatting changes.');
 
         return $this->redirect($redirect, Response::HTTP_SEE_OTHER);
     }

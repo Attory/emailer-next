@@ -13,6 +13,12 @@
     </section>
     <p class="alert" role="alert" data-template-error{% if not editor.error %} hidden{% endif %}>{{ editor.error }}</p>
     <p class="alert success" role="status" aria-live="polite" data-template-notice{% if not editor.notice %} hidden{% endif %}>{{ editor.notice }}</p>
+    {% set formatting = app.flashes('template_formatting')|first|default([]) %}
+    <details data-template-formatting{% if not formatting %} hidden{% endif %}>
+        <summary>Review formatting changes and saved HTML</summary>
+        <ul data-template-formatting-list>{% for notice in formatting %}<li>{{ notice.message }}</li>{% endfor %}</ul>
+        <label>Saved HTML <textarea readonly rows="6" data-template-saved-html>{{ formatting ? editor.values.html_body : '' }}</textarea></label>
+    </details>
     <p class="field-hint" data-template-draft-status aria-live="polite">Use the same name to replace this draft, or enter a new name to save a copy.</p>
     <div class="actions template-editor-save-actions"><button type="submit" data-template-save>Save template draft</button>
         <button type="submit" class="secondary" data-template-preview formaction="{{ path('admin_template_preview_draft') }}" formtarget="_blank" formenctype="application/x-www-form-urlencoded" formnovalidate>Preview</button>
