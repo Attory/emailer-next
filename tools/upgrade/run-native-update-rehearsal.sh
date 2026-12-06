@@ -50,7 +50,7 @@ else
     mkdir -m0755 "$case_root"
     log_root="$case_root"
 fi
-touch "$log_root/source-install.log" "$log_root/source-fixture.log" "$log_root/owner-enrollment.log" "$log_root/update.log" "$log_root/preservation.log"
+touch "$log_root/same-version.log" "$log_root/source-install.log" "$log_root/source-fixture.log" "$log_root/owner-enrollment.log" "$log_root/update.log" "$log_root/preservation.log"
 run() {
     local options=()
     if [ -n "${rehearsal_detach:-}" ]; then options+=(--detach); fi
