@@ -230,9 +230,9 @@ final class InstallerDeliveryControlTest extends TestCase
     {
         $control = $this->begin();
         $this->db->executeStatement('CREATE TABLE campaign(id CHAR(36) PRIMARY KEY,operation_version INT,state VARCHAR(16),name VARCHAR(64),template_version_id CHAR(36),rsvp_enabled TINYINT)');
-        $this->db->executeStatement('CREATE TABLE campaign_test_delivery(id CHAR(36) PRIMARY KEY,campaign_id CHAR(36),state VARCHAR(16),recipient_address VARCHAR(255),draft_version INT)');
+        $this->db->executeStatement('CREATE TABLE campaign_test_delivery(id CHAR(36) PRIMARY KEY,campaign_id CHAR(36),state VARCHAR(16),recipient_address VARCHAR(255),draft_version INT,failure_class VARCHAR(32) NULL)');
         $this->db->executeStatement("INSERT INTO campaign VALUES(?,1,'draft','Synthetic',NULL,0)", [self::OPERATION]);
-        $this->db->executeStatement("INSERT INTO campaign_test_delivery VALUES(?,?,'failed','recipient@example.test',1)", [self::OTHER, self::OPERATION]);
+        $this->db->executeStatement("INSERT INTO campaign_test_delivery(id,campaign_id,state,recipient_address,draft_version) VALUES(?,?,'failed','recipient@example.test',1)", [self::OTHER, self::OPERATION]);
         $gateway = $this->createMock(\App\Module\Delivery\Application\Contract\CampaignDeliveryGateway::class);
         $gateway->expects(self::once())->method('dispatchTestAfter')->with(self::OTHER, 30_000);
         $gateway->expects(self::never())->method('dispatchTest');
