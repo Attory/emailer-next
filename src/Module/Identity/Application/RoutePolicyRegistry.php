@@ -76,7 +76,7 @@ final class RoutePolicyRegistry
         'admin_template_edit' => ['role' => AdministrativeRole::Operator, 'methods' => ['GET', 'HEAD', 'POST'], 'sensitive' => false],
         'admin_template_duplicate' => ['role' => AdministrativeRole::Operator, 'methods' => ['GET', 'HEAD', 'POST'], 'sensitive' => false],
         'admin_template_versions' => ['role' => AdministrativeRole::Operator, 'methods' => ['GET', 'HEAD'], 'sensitive' => false],
-        'admin_template_version_create' => ['role' => AdministrativeRole::Operator, 'methods' => ['POST'], 'sensitive' => false],
+        'admin_template_preview_draft' => ['role' => AdministrativeRole::Operator, 'methods' => ['POST'], 'sensitive' => false],
         'admin_template_publish' => ['role' => AdministrativeRole::Operator, 'methods' => ['POST'], 'sensitive' => false],
         'admin_template_archive' => ['role' => AdministrativeRole::Operator, 'methods' => ['POST'], 'sensitive' => false],
         'admin_template_preview' => ['role' => AdministrativeRole::Operator, 'methods' => ['GET', 'HEAD'], 'sensitive' => false],

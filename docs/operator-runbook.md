@@ -57,6 +57,15 @@ delivery quiesced. Recover the exact source schema and ledger before any
 predecessor pointer switch; follow [CLIENT-UPDATE-1.0.5.md](CLIENT-UPDATE-1.0.5.md).
 Acknowledgement records operator awareness and never disables a sending gate.
 
+Doctor checks for a recent verified local file and, when automation is
+enabled, a recent verified copy at the configured destination. Scheduled
+operations perform the due backup before the daily Doctor run. Copy recency
+includes a 20-minute allowance for scheduler wake-up and backup completion.
+The local daily check has that same allowance when daily automation is enabled.
+A missing file or failed scheduled operation remains a finding immediately.
+A destination on a local filesystem provides an additional copy on that
+filesystem. Confirm the backing mount before counting it as off-server custody.
+
 To enable external backup automation, first provision an absolute restrictive
 directory outside both the release and `EMAILER_PRIVATE_DIR` trees, expose it
 only as `EMAILER_BACKUP_DESTINATION_DIR`, confirm the Backups page reports the

@@ -77,7 +77,7 @@ final readonly class DeliverCampaignTestHandler
             if ($this->suppressions->isSuppressed($row['recipient_address'])) {
                 throw new DeliveryTransportFailure('permanent', 'Campaign test recipient is suppressed.', reason: 'suppressed');
             }
-            $template = $this->templates->get($row['template_version_id']);
+            $template = $this->templates->get($row['template_version_id'], retained: true);
             $configuration = $this->configuration->current();
             if (!is_numeric($row['rsvp_enabled'])) {
                 throw new \UnexpectedValueException('Campaign RSVP state is invalid.');

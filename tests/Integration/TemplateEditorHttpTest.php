@@ -122,7 +122,7 @@ final class TemplateEditorHttpTest extends WebTestCase
             self::assertSame(303, $client->getResponse()->getStatusCode());
             $location = $client->getResponse()->headers->get('location');
             self::assertIsString($location);
-            self::assertSame(1, preg_match('#\A/admin/templates/([a-f0-9-]{36})/versions\z#', $location, $match));
+            self::assertSame(1, preg_match('#\A/admin/templates/([a-f0-9-]{36})/edit\z#', $location, $match));
             if (!isset($match[1])) {
                 self::fail('The successful save did not identify its template.');
             }
@@ -156,7 +156,9 @@ final class TemplateEditorHttpTest extends WebTestCase
             self::assertSame(200, $client->getResponse()->getStatusCode());
             $saved = self::responseArray($client->getResponse()->getContent());
             self::assertTrue($saved['saved']);
-            self::assertSame(2, self::number($database->fetchOne('SELECT COUNT(*) FROM template_version WHERE template_id = ?', [$templateId])));
+            self::assertSame(1, self::number($database->fetchOne('SELECT COUNT(*) FROM template_version WHERE template_id = ?', [$templateId])));
+            self::assertSame($values['name'], $database->fetchOne('SELECT name FROM email_template WHERE id = ?', [$templateId]));
+            self::assertSame(1, self::number($database->fetchOne('SELECT COUNT(*) FROM email_template WHERE name = ? AND id <> ?', [$final['name'], $templateId])));
             self::assertSame(0, self::number($database->fetchOne('SELECT COUNT(*) FROM template_version WHERE published_at IS NOT NULL')));
             self::assertNull($database->fetchOne('SELECT published_version_id FROM email_template WHERE id = ?', [$templateId]));
             foreach (['campaign', 'messenger_messages', 'delivery_attempt'] as $table) {

@@ -72,6 +72,8 @@ final class NativePatchRecoveryTest extends TestCase
         $manager = $this->manager(self::createStub(Connection::class), '/unused-admin-ux-route', '1.3.12');
         $pair = new \ReflectionMethod(ReleaseManager::class, 'completeNativePair');
         self::assertTrue($pair->invoke($manager, '1.3.12', '1.3.13'));
+        self::assertTrue($pair->invoke($manager, '1.3.13', '1.3.14'));
+        self::assertFalse($pair->invoke($manager, '1.3.12', '1.3.14'));
         self::assertFalse($pair->invoke($manager, '1.3.11', '1.3.13'));
         self::assertFalse($pair->invoke($manager, '1.0.5', '1.3.13'));
         self::assertFalse($pair->invoke($manager, '1.3.13', '1.3.13'));

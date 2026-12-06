@@ -13,5 +13,8 @@ interface CampaignTemplatePreparation
 
     public function prepareContent(AdministrativeActor $actor, string $name, string $subject, string $preheader, string $html): string;
 
+    /** Capture a live selection inside the same transaction as the campaign write. */
+    public function retainForCampaign(string $versionId): void;
+
     public function publishForDraft(AdministrativeActor $actor, string $versionId): void;
 }

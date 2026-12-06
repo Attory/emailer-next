@@ -127,7 +127,7 @@ const snapshot = async name => {
     await textField.fill(values.text_body);
     record('URL placeholder inserts its supported raw token into Plain text without changing HTML');
     await snapshot('template-placeholder-controls-desktop');
-    await page.locator('[data-template-save]').click(); await page.waitForURL('**/admin/templates/*/versions?return_campaign=' + id);
+    await page.locator('[data-template-save]').click(); await page.waitForURL('**/admin/templates/*/edit?return_campaign=' + id);
     record('Save template draft gives exact field placeholder line and correction; insert control preserves cursor and entries');
     phase = 'return refreshes choices and retains saved audience';
     await page.locator('[data-campaign-return]').click(); await ready();
@@ -150,7 +150,7 @@ const snapshot = async name => {
     await templatesTab.locator('[data-template-enhanced=true]').waitFor();
     const anotherName = 'New template in another tab ' + Date.now();
     for (const [name, value] of Object.entries({ name: anotherName, subject: 'Another subject', preheader: '', html_body: '<p>Another template</p>', text_body: 'Another template' })) await templatesTab.locator('[data-template-editor] [name=' + name + ']').fill(value);
-    await templatesTab.locator('[data-template-save]').click(); await templatesTab.waitForURL('**/admin/templates/*/versions'); await templatesTab.close();
+    await templatesTab.locator('[data-template-save]').click(); await templatesTab.waitForURL('**/admin/templates/*/edit'); await templatesTab.close();
     await page.locator('[data-campaign-refresh-choices]').click();
     await field('template_version').locator('option').filter({ hasText: anotherName }).waitFor({ state: 'attached' });
     assert.equal(await field('name').inputValue(), 'Autumn newsletter pending refresh');
