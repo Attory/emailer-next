@@ -42,7 +42,7 @@ for (const form of document.querySelectorAll('[data-campaign-editor]')) {
             }
             const target = new URL(body.redirect, location.href);
             if (target.origin !== location.origin || !/\/admin\/(campaigns|templates)(\/|\?|$)/.test(target.pathname + target.search)) throw new Error('Invalid save receipt.');
-            status.textContent = 'Campaign draft saved. Nothing was published, approved or sent.';
+            status.textContent = 'Campaign draft saved. No mail was approved or sent.';
             const campaign = new URL(body.campaign_url, location.href);
             if (campaign.origin !== location.origin || !/\/admin\/campaigns\/[a-f0-9-]{36}\/edit$/.test(campaign.pathname)) throw new Error('Invalid campaign continuation.');
             if (destination === 'templates') {

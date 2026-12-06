@@ -75,7 +75,9 @@ try {
         $actor = $container->get(DoctrineUserProvider::class)->loadUserByIdentifier($credentials['email']);
         // This deliberate publication is solely for the separately identified
         // campaign test. Uploading and saving above published nothing.
-        $container->get(TemplateManager::class)->publish($actor, $browser['templateId'], $version['id']);
+        if (!\in_array($version['id'], array_column($container->get(TemplateManager::class)->campaignOptions($actor), 'id'), true)) {
+            throw new \RuntimeException('Saved browser template is not selectable.');
+        }
         $campaigns = $container->get(CampaignManager::class);
         $list = $container->get(App\Module\Contacts\Application\ContactManager::class)->createList($actor, '[TEST] Empty editor delivery audience');
         $campaign = $campaigns->create($actor, '[TEST] Image editor isolated delivery', $version['id'], [$list]);

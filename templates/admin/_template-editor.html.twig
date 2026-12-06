@@ -19,16 +19,16 @@
         <ul data-template-formatting-list>{% for notice in formatting %}<li>{{ notice.message }}</li>{% endfor %}</ul>
         <label>Saved HTML <textarea readonly rows="6" data-template-saved-html>{{ formatting ? editor.values.html_body : '' }}</textarea></label>
     </details>
-    <p class="field-hint" data-template-draft-status aria-live="polite">Use the same name to replace this draft, or enter a new name to save a copy.</p>
-    <div class="actions template-editor-save-actions"><button type="submit" data-template-save>Save template draft</button>
+    <p class="field-hint" data-template-draft-status aria-live="polite">Use the same name to update this template, or enter a new name to save a copy.</p>
+    <div class="actions template-editor-save-actions"><button type="submit" data-template-save>Save template</button>
         <button type="submit" class="secondary" data-template-preview formaction="{{ path('admin_template_preview_draft') }}" formtarget="_blank" formenctype="application/x-www-form-urlencoded" formnovalidate>Preview</button>
     </div>
     <fieldset data-template-fields>
-        <legend>Template draft</legend>
+        <legend>Template content</legend>
         <label>Name <input name="name" value="{{ editor.values.name }}" maxlength="160" required></label>
         <label>Subject <input name="subject" value="{{ editor.values.subject }}" maxlength="200" required></label>
         <label>Preheader <input name="preheader" value="{{ editor.values.preheader }}" maxlength="200"></label>
-        <div class="template-html-import"><label>Import an HTML file <input type="file" accept="text/html,.html,.htm" data-template-import-file></label><button type="button" class="secondary" data-template-import>Import HTML into this draft</button><p class="field-hint">UTF-8 HTML up to 200 KB. Import replaces only the HTML field after confirmation; your name, subject, preheader and plain text are kept. It does not save or publish.</p></div>
+        <div class="template-html-import"><label>Import an HTML file <input type="file" accept="text/html,.html,.htm" data-template-import-file></label><button type="button" class="secondary" data-template-import>Import HTML into this draft</button><p class="field-hint">UTF-8 HTML up to 200 KB. Import replaces only the HTML field after confirmation; your name, subject, preheader and plain text are kept. It does not save.</p></div>
         <label>HTML <textarea name="html_body" maxlength="200000" rows="14" required>{{ editor.values.html_body }}</textarea></label>
         <details class="field-hint">
             <summary>Interactive call-to-action link</summary>
@@ -77,17 +77,11 @@
             <p class="field-error" role="alert" data-template-image-error hidden></p>
             <div class="actions"><button type="button" data-template-insert>Insert image</button><button type="button" class="secondary" data-template-copy-html>Copy image HTML</button><button type="button" class="secondary" data-template-copy-path>Copy image path</button></div>
             <label>Supported image path <input type="text" readonly data-template-image-path></label>
-            <p class="field-hint">Images are available at their image links. Uploading does not publish a template or send a message.</p>
+            <p class="field-hint">Images are available at their image links. Uploading does not save a template or send a message.</p>
         </section>
     </section>
     <dialog data-template-copy-dialog aria-label="Copy image reference">
         <label>Copy this text <textarea readonly rows="4" data-template-copy-value></textarea></label>
         <button type="button" data-template-copy-close>Close</button>
     </dialog>
-</form>
-
-<form method="post" data-template-publication{% if template is defined and not template.published_at %} action="{{ path('admin_template_publish', {id: template.id, versionId: template.version_id}) }}"{% else %} hidden{% endif %}>
-    <input type="hidden" name="_token" value="{{ template is defined ? csrf_token('template-publish-' ~ template.version_id) : '' }}">
-    {% if return_campaign matches '/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/' %}<input type="hidden" name="return_campaign" value="{{ return_campaign }}">{% endif %}
-    <button type="submit" class="secondary">Publish saved draft</button>
 </form>

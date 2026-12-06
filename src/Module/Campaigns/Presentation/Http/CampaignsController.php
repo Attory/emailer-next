@@ -161,7 +161,7 @@ final class CampaignsController extends AbstractController
             }
             $result = $this->campaigns->saveDraft($this->user(), $id, $request->request->getString('name'), $request->request->getString('template_version'), $this->rate($request), $csvPath, $listIds, $campaignOwned, $request->request->getString('csv_mode', 'headered'), $mapping);
             $saved = $result['id'];
-            $message = 'Campaign draft saved. Nothing was published, approved or sent.';
+            $message = 'Campaign draft saved. No mail was approved or sent.';
             if (null !== $result['csv_counts']) {
                 $counts = $result['csv_counts'];
                 $message .= \sprintf(' CSV: %d unique recipients saved; %d duplicate rows; %d invalid rows left out; %d currently suppressed. Review the recipient count before approval and replace the CSV if corrections are needed.', $counts['imported'], $counts['duplicate'], $counts['invalid'], $counts['suppressed']);

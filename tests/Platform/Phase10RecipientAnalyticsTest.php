@@ -90,7 +90,7 @@ final class Phase10RecipientAnalyticsTest extends WebTestCase
         $templateId = $templates->create($actor, 'Phase 10 public template', 'Phase 10 subject', '', '<p><a href="{{ view_in_browser_url }}">Browser view</a> Phase 10 public body. <a href="https://example.test/frozen-public-target">Read</a></p>', 'Phase 10 public body.');
         $versionId = $templates->versions($actor, $templateId)[0]['id'] ?? null;
         self::assertIsString($versionId);
-        $templates->publish($actor, $templateId, $versionId);
+        self::assertContains($versionId, array_column($templates->campaignOptions($actor), 'id'));
         $campaigns = $this->phase4Service(CampaignManager::class);
         $campaignId = $campaigns->create($actor, 'Phase 10 public campaign', $versionId, [$listId]);
         $campaigns->submitForReview($actor, $campaignId);

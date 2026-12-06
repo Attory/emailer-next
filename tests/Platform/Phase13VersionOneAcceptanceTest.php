@@ -16,7 +16,7 @@ final class Phase13VersionOneAcceptanceTest extends TestCase
             self::fail('Expected one canonical stable application version.');
         }
         $version = $matches[1];
-        self::assertStringContainsString("emailer.schema_version: '20261206000000'", $services);
+        self::assertStringContainsString("emailer.schema_version: '20261206100000'", $services);
 
         $tooling = (string) file_get_contents($root.'/tools/release/check-candidate-tooling.sh');
         $rehearsals = (string) file_get_contents($root.'/tools/ci/run-edition-rehearsals.sh');
@@ -58,11 +58,11 @@ REGEX;
         self::assertStringContainsString('--version="$3"', $rehearsals);
         self::assertStringContainsString("' bash \"\$source_commit\" \"\$source_epoch\" \"\$target_version\"", $rehearsals);
         self::assertStringContainsString('target="$state_root/target-package/emailer-next-$target_version.zip"', $rehearsals);
-        self::assertStringContainsString('--minimum-source=1.3.16', $tooling);
-        self::assertStringContainsString('--supported-sources=1.3.16', $tooling);
+        self::assertStringContainsString('--minimum-source=1.3.17', $tooling);
+        self::assertStringContainsString('--supported-sources=1.3.17', $tooling);
         self::assertStringContainsString('--minimum-schema=20261206000000', $tooling);
-        self::assertStringContainsString('--schema=20261206000000', $tooling);
-        self::assertStringContainsString('supported_source=1.3.16', $tooling);
+        self::assertStringContainsString('--schema=20261206100000', $tooling);
+        self::assertStringContainsString('supported_source=1.3.17', $tooling);
         self::assertStringContainsString('EMAILER_UPDATE_SOURCE_VERSION="$supported_source"', $tooling);
         self::assertStringContainsString('build/artifact/bin/console" emailer:release:inspect', $tooling);
     }

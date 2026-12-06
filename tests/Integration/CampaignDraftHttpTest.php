@@ -119,7 +119,7 @@ final class CampaignDraftHttpTest extends WebTestCase
             $client->request('POST', $editUrl, $update, server: [...$server, 'HTTP_ACCEPT' => 'application/json']);
             self::assertSame(200, $client->getResponse()->getStatusCode());
             self::assertSame($version, $database->fetchOne('SELECT template_version_id FROM campaign WHERE id = ?', [$campaignId]));
-            self::assertNull($database->fetchOne('SELECT published_at FROM template_version WHERE id = ?', [$version]));
+            self::assertSame($version, $database->fetchOne('SELECT published_version_id FROM email_template'));
             self::assertSame($recipient, $database->fetchAssociative('SELECT * FROM campaign_audience_recipient WHERE campaign_id = ?', [$campaignId]));
             $client->request('POST', $editUrl, [...$update, 'name' => 'Still entered after failure', 'messages_per_minute' => 'bad'], server: $server);
             self::assertSame(422, $client->getResponse()->getStatusCode());
@@ -193,21 +193,16 @@ final class CampaignDraftHttpTest extends WebTestCase
                 self::assertInstanceOf(\App\Module\Templates\Application\TemplateManager::class, $templatesService);
                 $templateId = $database->fetchOne('SELECT template_id FROM template_version WHERE id=?', [$version]);
                 self::assertIsString($templateId);
-                $templatesService->publish($actor, $templateId, $version); // Explicit, separately identified fixture action.
-                $newVersion = $templatesService->addVersion($actor, $templateId, 'A newer unpublished subject', '', '<p>A newer template draft</p>', 'A newer draft');
+                $newVersion = $templatesService->addVersion($actor, $templateId, 'A newer saved subject', '', '<p>A newer saved template</p>', 'A newer draft');
                 $choices = $templatesService->campaignOptions($actor);
                 self::assertNotContains($version, array_column($choices, 'id'));
                 self::assertContains($newVersion, array_column($choices, 'id'));
-                $realManager->saveDraft($actor, $campaignId, 'Keep published selection', $version, 29, null, [], true);
-                self::assertSame($version, $database->fetchOne('SELECT published_version_id FROM email_template WHERE id=?', [$templateId]));
-                $realManager->saveDraft($actor, $campaignId, 'Select unpublished content', $newVersion, 29, null, [], true);
-                self::assertNull($database->fetchOne('SELECT published_at FROM template_version WHERE id=?', [$newVersion]));
-                try {
-                    $realManager->submitForReview($actor, $campaignId);
-                    self::fail('An unpublished template was eligible for review.');
-                } catch (\InvalidArgumentException $failure) {
-                    self::assertStringContainsString('Published template version is unavailable', $failure->getMessage());
-                }
+                $realManager->saveDraft($actor, $campaignId, 'Keep saved selection', $version, 29, null, [], true);
+                self::assertSame($newVersion, $database->fetchOne('SELECT published_version_id FROM email_template WHERE id=?', [$templateId]));
+                $realManager->saveDraft($actor, $campaignId, 'Select newly saved content', $newVersion, 29, null, [], true);
+                self::assertTrue($realManager->detail($actor, $campaignId)['can_test']);
+                $realManager->submitForReview($actor, $campaignId);
+                self::assertSame('review', $realManager->detail($actor, $campaignId)['state']);
             } finally {
                 $database->rollBack();
             }

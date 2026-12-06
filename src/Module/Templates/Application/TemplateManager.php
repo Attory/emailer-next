@@ -47,7 +47,7 @@ final readonly class TemplateManager implements CampaignTemplatePreparation
     {
         $this->authorization->assertAtLeastRank($actor, AdministrativeAccessLevel::Operator, 'templates.list');
 
-        return $this->connection->fetchAllAssociative('SELECT t.id, t.name, t.status, t.published_version_id, t.updated_at, (SELECT v.id FROM template_version v WHERE v.template_id = t.id ORDER BY v.version_number DESC LIMIT 1) AS latest_version_id FROM email_template t ORDER BY t.updated_at DESC');
+        return $this->connection->fetchAllAssociative('SELECT id, name, status, updated_at, published_version_id AS latest_version_id FROM email_template ORDER BY updated_at DESC');
     }
 
     public function create(AdministrativeActor $actor, string $name, string $subject, string $preheader, string $html, string $text): string
@@ -66,8 +66,9 @@ final readonly class TemplateManager implements CampaignTemplatePreparation
 
         return $this->connection->transactional(function () use ($actor, $name, $subject, $preheader, $prepared, $templateId): array {
             $now = Identity::now();
-            $this->connection->insert('email_template', ['id' => $templateId, 'name' => $name, 'status' => 'draft', 'published_version_id' => null, 'created_at' => $now, 'updated_at' => $now, 'archived_at' => null]);
+            $this->connection->insert('email_template', ['id' => $templateId, 'name' => $name, 'status' => 'published', 'published_version_id' => null, 'created_at' => $now, 'updated_at' => $now, 'archived_at' => null]);
             $version = $this->insertVersion($actor, $templateId, 1, $subject, $preheader, $prepared);
+            $this->connection->update('email_template', ['published_version_id' => $version], ['id' => $templateId]);
             $this->audit->append(new AuditRecord($actor->id(), 'template.created', $templateId, 'success'));
 
             return ['id' => $templateId, 'version' => $version];
@@ -96,7 +97,7 @@ final readonly class TemplateManager implements CampaignTemplatePreparation
     {
         $versionId = '';
         $this->connection->transactional(function () use ($actor, $templateId, $subject, $preheader, $prepared, &$versionId): void {
-            $template = $this->connection->fetchAssociative('SELECT status, published_version_id FROM email_template WHERE id = ? FOR UPDATE', [$templateId]);
+            $template = $this->connection->fetchAssociative('SELECT status FROM email_template WHERE id = ? FOR UPDATE', [$templateId]);
             if (false === $template || 'archived' === $template['status']) {
                 throw new \InvalidArgumentException('Template is unavailable.');
             }
@@ -106,34 +107,12 @@ final readonly class TemplateManager implements CampaignTemplatePreparation
             }
             $number = 1 + (int) $storedNumber;
             $versionId = $this->insertVersion($actor, $templateId, $number, $subject, $preheader, $prepared);
-            $this->pruneSuperseded($templateId, $versionId, $template['published_version_id']);
-            $this->connection->update('email_template', ['updated_at' => Identity::now()], ['id' => $templateId]);
+            $this->connection->update('email_template', ['published_version_id' => $versionId, 'updated_at' => Identity::now()], ['id' => $templateId]);
+            $this->connection->executeStatement('DELETE FROM template_version WHERE template_id = ? AND id <> ?', [$templateId, $versionId]);
             $this->audit->append(new AuditRecord($actor->id(), 'template.version.created', $versionId, 'success', ['version_number' => $number]));
         });
 
         return $versionId;
-    }
-
-    public function publish(AdministrativeActor $actor, string $templateId, string $versionId): void
-    {
-        $this->authorization->assertAtLeastRank($actor, AdministrativeAccessLevel::Operator, 'templates.publish');
-        $this->assertUuid($templateId);
-        $this->assertUuid($versionId);
-        $this->connection->transactional(function () use ($actor, $templateId, $versionId): void {
-            $template = $this->connection->fetchAssociative('SELECT status FROM email_template WHERE id = ? FOR UPDATE', [$templateId]);
-            $version = $this->connection->fetchAssociative('SELECT id, published_at FROM template_version WHERE template_id = ? ORDER BY version_number DESC LIMIT 1 FOR UPDATE', [$templateId]);
-            if (false === $template || false === $version || $version['id'] !== $versionId || 'archived' === $template['status']) {
-                throw new \InvalidArgumentException('Choose the current template draft to publish.');
-            }
-            if (null === $version['published_at']) {
-                $now = Identity::now();
-                $this->connection->update('template_version', ['published_at' => $now], ['id' => $versionId]);
-                $this->connection->update('campaign_template_revision', ['published_at' => $now], ['id' => $versionId]);
-            }
-            $this->connection->update('email_template', ['status' => 'published', 'published_version_id' => $versionId, 'updated_at' => Identity::now()], ['id' => $templateId]);
-            $this->pruneSuperseded($templateId, $versionId, $versionId);
-            $this->audit->append(new AuditRecord($actor->id(), 'template.published', $templateId, 'success', ['version_id' => $versionId]));
-        });
     }
 
     /** @return array<string, mixed> */
@@ -141,7 +120,7 @@ final readonly class TemplateManager implements CampaignTemplatePreparation
     {
         $this->authorization->assertAtLeastRank($actor, AdministrativeAccessLevel::Operator, 'templates.edit.view');
         $this->assertUuid($id);
-        $row = $this->connection->fetchAssociative("SELECT t.id, t.name, t.status, v.id AS version_id, v.published_at, v.subject, v.preheader, v.html_body, v.text_body FROM email_template t INNER JOIN template_version v ON v.template_id = t.id WHERE t.id = ? AND t.status <> 'archived' ORDER BY v.version_number DESC LIMIT 1", [$id]);
+        $row = $this->connection->fetchAssociative("SELECT t.id, t.name, t.status, v.id AS version_id, v.subject, v.preheader, v.html_body, v.text_body FROM email_template t INNER JOIN template_version v ON v.id = t.published_version_id WHERE t.id = ? AND t.status <> 'archived'", [$id]);
         if (false === $row) {
             throw new \InvalidArgumentException('Template is unavailable.');
         }
@@ -150,7 +129,7 @@ final readonly class TemplateManager implements CampaignTemplatePreparation
     }
 
     /** @return array{id: string, version: string, formatting: list<FormattingNotice>, saved_html: string} */
-    public function saveDraft(AdministrativeActor $actor, ?string $id, string $name, string $subject, string $preheader, string $html, string $text): array
+    public function save(AdministrativeActor $actor, ?string $id, string $name, string $subject, string $preheader, string $html, string $text): array
     {
         $this->authorization->assertAtLeastRank($actor, AdministrativeAccessLevel::Operator, 'templates.edit');
         $name = $this->name($name);
@@ -195,31 +174,20 @@ final readonly class TemplateManager implements CampaignTemplatePreparation
     {
         $this->authorization->assertAtLeastRank($actor, AdministrativeAccessLevel::Operator, 'templates.campaign.options');
 
-        return $this->connection->fetchAllAssociative("SELECT v.id, t.name, v.version_number, t.status, v.published_at FROM email_template t INNER JOIN template_version v ON v.template_id = t.id WHERE t.status <> 'archived' AND v.version_number = (SELECT MAX(v2.version_number) FROM template_version v2 WHERE v2.template_id = t.id) ORDER BY t.name, v.version_number DESC");
+        return $this->connection->fetchAllAssociative("SELECT t.published_version_id AS id, t.name FROM email_template t WHERE t.status <> 'archived' AND t.published_version_id IS NOT NULL ORDER BY t.name");
     }
 
     public function prepareContent(AdministrativeActor $actor, string $name, string $subject, string $preheader, string $html): string
     {
         $id = $this->create($actor, $name, $subject, $preheader, $html, '');
 
-        return $this->stringValue($this->versions($actor, $id)[0]['id']);
-    }
-
-    public function publishForDraft(AdministrativeActor $actor, string $versionId): void
-    {
-        $this->authorization->assertAtLeastRank($actor, AdministrativeAccessLevel::Operator, 'templates.campaign.publish');
-        $this->assertUuid($versionId);
-        $id = $this->connection->fetchOne('SELECT template_id FROM template_version WHERE id = ?', [$versionId]);
-        if (!\is_string($id)) {
-            throw new \InvalidArgumentException('Template is unavailable.');
-        }
-        $this->publish($actor, $id, $versionId);
+        return $this->stringValue($this->draftInfo($actor, $id)['version_id']);
     }
 
     public function retainForCampaign(string $versionId): void
     {
         $this->assertUuid($versionId);
-        $revision = $this->connection->fetchAssociative('SELECT * FROM template_version WHERE id = ? LOCK IN SHARE MODE', [$versionId]);
+        $revision = $this->connection->fetchAssociative("SELECT v.* FROM template_version v JOIN email_template t ON t.id = v.template_id AND t.published_version_id = v.id WHERE v.id = ? AND t.status <> 'archived' LOCK IN SHARE MODE", [$versionId]);
         if (false === $revision) {
             throw new \InvalidArgumentException('That template is no longer selectable. Refresh the template choices.');
         }
@@ -230,11 +198,6 @@ final readonly class TemplateManager implements CampaignTemplatePreparation
                 throw $exception;
             }
         }
-    }
-
-    private function pruneSuperseded(string $templateId, string $currentId, mixed $publishedId): void
-    {
-        $this->connection->executeStatement('DELETE FROM template_version WHERE template_id = ? AND id <> ? AND NOT (id <=> ?)', [$templateId, $currentId, $publishedId]);
     }
 
     public function archive(AdministrativeActor $actor, string $templateId): void
@@ -255,6 +218,9 @@ final readonly class TemplateManager implements CampaignTemplatePreparation
         $this->authorization->assertAtLeastRank($actor, AdministrativeAccessLevel::Operator, 'templates.preview');
         $this->assertUuid($versionId);
         $version = $this->connection->fetchAssociative('SELECT id, subject, preheader, html_body, text_body FROM template_version WHERE id = ?', [$versionId]);
+        if (false === $version) {
+            $version = $this->connection->fetchAssociative('SELECT id, subject, preheader, html_body, text_body FROM campaign_template_revision WHERE id = ?', [$versionId]);
+        }
         if (false === $version) {
             throw new \InvalidArgumentException('Template version is unavailable.');
         }
@@ -319,7 +285,7 @@ final readonly class TemplateManager implements CampaignTemplatePreparation
             'content_sha256' => $digest,
             'created_by' => $actor->id(),
             'created_at' => Identity::now(),
-            'published_at' => null,
+            'published_at' => Identity::now(),
         ]);
 
         return $id;

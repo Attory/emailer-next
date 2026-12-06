@@ -17,7 +17,7 @@ final class TemplateEditorHttpTest extends WebTestCase
 {
     use Phase4State;
 
-    public function testUploadFailureRetryValidationAndEditRetainFieldsWithoutPublishing(): void
+    public function testUploadFailureRetryValidationAndSaveRetainFieldsWithoutCreatingCampaigns(): void
     {
         $private = sys_get_temp_dir().'/light-editor-http-'.bin2hex(random_bytes(8));
         mkdir($private, 0o700);
@@ -127,8 +127,8 @@ final class TemplateEditorHttpTest extends WebTestCase
                 self::fail('The successful save did not identify its template.');
             }
             $templateId = $match[1];
-            self::assertSame('draft', $database->fetchOne('SELECT status FROM email_template WHERE id = ?', [$templateId]));
-            self::assertNull($database->fetchOne('SELECT published_version_id FROM email_template WHERE id = ?', [$templateId]));
+            self::assertSame('published', $database->fetchOne('SELECT status FROM email_template WHERE id = ?', [$templateId]));
+            self::assertIsString($database->fetchOne('SELECT published_version_id FROM email_template WHERE id = ?', [$templateId]));
 
             $editUrl = '/admin/templates/'.$templateId.'/edit';
             $edit = $client->request('GET', $editUrl, server: $server);
@@ -173,8 +173,10 @@ final class TemplateEditorHttpTest extends WebTestCase
             self::assertSame(1, self::number($database->fetchOne('SELECT COUNT(*) FROM template_version WHERE template_id = ?', [$templateId])));
             self::assertSame($values['name'], $database->fetchOne('SELECT name FROM email_template WHERE id = ?', [$templateId]));
             self::assertSame(1, self::number($database->fetchOne('SELECT COUNT(*) FROM email_template WHERE name = ? AND id <> ?', [$final['name'], $templateId])));
-            self::assertSame(0, self::number($database->fetchOne('SELECT COUNT(*) FROM template_version WHERE published_at IS NOT NULL')));
-            self::assertNull($database->fetchOne('SELECT published_version_id FROM email_template WHERE id = ?', [$templateId]));
+            self::assertSame(2, self::number($database->fetchOne('SELECT COUNT(*) FROM email_template WHERE status = ? AND published_version_id IS NOT NULL', ['published'])));
+            self::assertStringContainsString($assetUrl, $saved['saved_html']);
+            self::assertStringContainsString('alt="A descriptive image"', $saved['saved_html']);
+            self::assertIsString($database->fetchOne('SELECT published_version_id FROM email_template WHERE id = ?', [$templateId]));
             foreach (['campaign', 'messenger_messages', 'delivery_attempt'] as $table) {
                 self::assertSame(0, self::number($database->fetchOne('SELECT COUNT(*) FROM '.$table)));
             }

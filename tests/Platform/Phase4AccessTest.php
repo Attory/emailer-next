@@ -224,7 +224,6 @@ final class Phase4AccessTest extends WebTestCase
             '/admin/suppressions/add',
             '/admin/templates/create',
             '/admin/templates/preview-draft',
-            '/admin/templates/'.$user->id().'/versions/'.$user->id().'/publish',
             '/admin/templates/'.$user->id().'/archive',
             '/admin/templates/versions/'.$user->id().'/test',
             '/admin/templates/assets/upload',

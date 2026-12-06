@@ -187,7 +187,7 @@ final class Phase11RsvpTest extends WebTestCase
         $templateId = $templates->create($actor, 'Phase 11 template '.substr($listId, -6), 'Phase 11 subject', '', '<p>Phase 11 body. <a href="{{ rsvp_url }}">RSVP</a></p>', 'Phase 11 RSVP: {{ rsvp_url }}');
         $versionId = $templates->versions($actor, $templateId)[0]['id'] ?? null;
         self::assertIsString($versionId);
-        $templates->publish($actor, $templateId, $versionId);
+        self::assertContains($versionId, array_column($templates->campaignOptions($actor), 'id'));
         $campaigns = $this->phase4Service(CampaignManager::class);
         $campaignId = $campaigns->create($actor, 'Phase 11 campaign '.substr($listId, -6), $versionId, [$listId]);
         $campaigns->configureRsvp($actor, $campaignId, $enabled);
@@ -220,7 +220,7 @@ final class Phase11RsvpTest extends WebTestCase
         $templateId = $templates->create($actor, 'Phase 11 concurrency template', 'Phase 11 subject', '', '<p><a href="{{ rsvp_url }}">RSVP</a></p>', 'RSVP: {{ rsvp_url }}');
         $versionId = $templates->versions($actor, $templateId)[0]['id'] ?? null;
         self::assertIsString($versionId);
-        $templates->publish($actor, $templateId, $versionId);
+        self::assertContains($versionId, array_column($templates->campaignOptions($actor), 'id'));
         $campaigns = $this->phase4Service(CampaignManager::class);
         $campaignId = $campaigns->create($actor, 'Phase 11 concurrency campaign', $versionId, [$listId]);
         $campaigns->configureRsvp($actor, $campaignId, true);

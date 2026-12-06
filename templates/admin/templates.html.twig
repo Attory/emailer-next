@@ -7,7 +7,7 @@
 <p data-template-back hidden><a href="{{ path('admin_templates') }}">← Templates</a></p>
 <h1 data-template-heading>Templates</h1>
 {% include 'admin/_template-editor.html.twig' %}
-<table data-template-list><thead><tr><th scope="col">Name</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody>{% for template in templates %}<tr><td>{{ template.name }}</td><td>{{ template.status }}{% if template.status == 'published' and template.latest_version_id != template.published_version_id %}; newer draft{% endif %}</td><td><div class="actions">
+<table data-template-list><thead><tr><th scope="col">Name</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody>{% for template in templates %}<tr><td>{{ template.name }}</td><td>{{ template.status == 'archived' ? 'Archived' : 'Active' }}</td><td><div class="actions">
 <a href="{{ path('admin_template_preview', {versionId: template.latest_version_id}) }}">Preview</a>
 {% if template.status != 'archived' %}
 <a href="{{ path('admin_template_edit', {id: template.id}) }}">Edit</a>

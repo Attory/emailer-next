@@ -267,7 +267,7 @@ const holdNext = async (pattern, allowCanceled = false) => {
         assert.equal(await field('preheader').inputValue(), 'Newer typing during an edit save');
         phase = 'final edit saves selected template draft';
         await field('preheader').fill(inserted.preheader);
-        await page.locator('[data-template-save]').click(); await page.getByRole('status').filter({ hasText: /^Template draft saved\.$/ }).waitFor(); await enhanced(page);
+        await page.locator('[data-template-save]').click(); await page.getByRole('status').filter({ hasText: /^Template saved\.$/ }).waitFor(); await enhanced(page);
         record('Typing during slow create and edit saves survives reload and resumes without duplication');
         const id = new URL(page.url()).pathname.split('/')[3];
         result.templateId = id; result.assetPath = selectedPath; result.expectedHtml = inserted.html_body; result.templateName = original.name;
@@ -281,8 +281,8 @@ const holdNext = async (pattern, allowCanceled = false) => {
         await field('html_body').fill('{% unsupported %}' + editValues.html_body); const invalidEdit = await values();
         await page.locator('[data-template-save]').click(); await page.locator('[data-template-error]:not([hidden])').waitFor(); await expectValues(invalidEdit);
         await field('html_body').fill(editValues.html_body); await snapshot('edit-template-desktop');
-        await page.locator('[data-template-save]').click(); await page.getByRole('status').filter({ hasText: /^Template draft saved\.$/ }).waitFor();
-        record('Create and edit upload/validation preserve fields; save remains a separate unpublished draft action');
+        await page.locator('[data-template-save]').click(); await page.getByRole('status').filter({ hasText: /^Template saved\.$/ }).waitFor();
+        record('Create and edit upload/validation preserve fields; save makes the template available');
         phase = 'fallback upload then enhancement';
         const fallback = await context.newPage(); fallback.on('dialog', dialog => dialog.accept());
         await fallback.route('**/assets/template-editor-*.js', route => route.abort('failed'), { times: 1 });

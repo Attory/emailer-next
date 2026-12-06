@@ -38,10 +38,10 @@ for output in "$temporary_root/first" "$temporary_root/second"; do
         --output="$output" \
         --version="$target_version" \
         --source="$source_commit" \
-        --minimum-source=1.3.16 \
-        --supported-sources=1.3.16 \
+        --minimum-source=1.3.17 \
+        --supported-sources=1.3.17 \
         --minimum-schema=20261206000000 \
-        --schema=20261206000000 \
+        --schema=20261206100000 \
         --rollback-schema-compatible=false \
         --signing-key="$temporary_root/signing.key" \
         --source-date-epoch="$source_epoch" >/dev/null
@@ -55,7 +55,7 @@ mkdir "$temporary_root/standalone-verifier"
 install -m 0644 "$project_root/tools/release/verify-package.php" "$temporary_root/standalone-verifier/verify-package.php"
 install -m 0644 "$project_root/src/Module/Release/Application/PackageInspector.php" "$temporary_root/standalone-verifier/PackageInspector.php"
 
-supported_source=1.3.16
+supported_source=1.3.17
 for predecessor in "$supported_source"; do
     php "$temporary_root/standalone-verifier/verify-package.php" \
         --archive="$temporary_root/first/emailer-next-$target_version.zip" \

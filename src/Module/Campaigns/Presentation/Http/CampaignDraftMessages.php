@@ -28,7 +28,7 @@ final class CampaignDraftMessages
             'Recipient CSV requires a readable row with at most 32 columns.',
             'Recipient profile value is too long.',
 
-            'Add a campaign name and select a published template before review.',
+            'Add a campaign name and select a saved template before review.',
             'Add at least one eligible campaign recipient before review.',
             'An accepted campaign test is required before approval.',
             'Campaign RSVP can only be configured while draft.',
@@ -69,7 +69,7 @@ final class CampaignDraftMessages
             'Recipient profile value is too long.',
             'Recipients are immutable after campaign approval.',
             'Review and commit the uploaded recipients first.',
-            'Select a published template before sending a test.',
+            'Select a saved template before sending a test.',
             'Sending rate must be a whole number.',
             'That template is no longer selectable. Refresh the template choices and select an available version.',
             'Use 1–600 messages per minute, or leave blank to use the installation limit.',
