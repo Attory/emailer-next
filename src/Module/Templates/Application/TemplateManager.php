@@ -10,6 +10,7 @@ use App\Module\Identity\Application\Contract\AdministrativeAccessLevel;
 use App\Module\Identity\Application\Contract\AdministrativeActor;
 use App\Module\Identity\Application\Contract\AdministrativeAuthorization;
 use App\Module\Templates\Application\Contract\CampaignTemplatePreparation;
+use App\Shared\DeliveryFooter;
 use App\Shared\Identity;
 use App\Shared\TemplateFields;
 use Doctrine\DBAL\Connection;
@@ -257,8 +258,15 @@ final readonly class TemplateManager implements CampaignTemplatePreparation
     {
         $version['subject'] = $this->renderText($this->stringValue($version['subject']));
         $version['preheader'] = $this->renderText(null === $version['preheader'] ? '' : $this->stringValue($version['preheader']));
-        $version['html_body'] = $this->content->renderHtml($this->stringValue($version['html_body']), self::SYNTHETIC);
-        $version['text_body'] = $this->renderText($this->stringValue($version['text_body']));
+        $source = $this->stringValue($version['html_body']);
+        [$version['html_body'], $version['text_body']] = DeliveryFooter::append(
+            $source,
+            $this->stringValue($version['text_body']),
+            $this->content->renderHtml($source, self::SYNTHETIC),
+            $this->renderText($this->stringValue($version['text_body'])),
+            '',
+            self::SYNTHETIC['unsubscribe_url'],
+        );
 
         return $version;
     }

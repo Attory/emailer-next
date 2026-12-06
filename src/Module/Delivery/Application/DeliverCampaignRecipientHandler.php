@@ -17,6 +17,7 @@ use App\Module\Delivery\Application\Contract\SendingGate;
 use App\Module\Delivery\Application\Message\DeliverCampaignRecipient;
 use App\Module\RecipientActions\Application\Contract\RecipientUnsubscribeLinks;
 use App\Module\Suppression\Application\Contract\SuppressionLookup;
+use App\Shared\DeliveryFooter;
 use App\Shared\Identity;
 use App\Shared\RecipientGreeting;
 use App\Shared\TemplateFields;
@@ -252,7 +253,7 @@ final readonly class DeliverCampaignRecipientHandler
             $html .= '<img src="'.htmlspecialchars($links['open'], ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8').'" width="1" height="1" alt="">';
         }
         $footer = $this->stringValue($row['unsubscribe_footer']);
-        [$html, $text] = DeliveryFooter::append($this->stringValue($row['html_body']), $html, $text, $footer, $unsubscribeUrl);
+        [$html, $text] = DeliveryFooter::append($this->stringValue($row['html_body']), $this->stringValue($row['text_body']), $html, $text, $footer, $unsubscribeUrl);
 
         return new OutboundMessage($email, $this->stringValue($row['sender_address']), $this->stringValue($row['sender_name']), \is_string($row['reply_to_address']) ? $row['reply_to_address'] : null, $subject, $html, $text, $this->stringValue($row['message_id']), $unsubscribeUrl, 1 === $this->intValue($row['one_click_dkim_confirmed']));
     }
