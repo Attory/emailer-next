@@ -241,7 +241,7 @@ const holdNext = async (pattern, allowCanceled = false) => {
         }
         await snapshot('editor-images-mobile'); await page.setViewportSize({ width: 1440, height: 1100 });
         record('Bounded desktop/mobile thumbnails and no horizontal overflow');
-        phase = 'save an unpublished draft and edit';
+        phase = 'save a new template and edit';
         const createSave = await holdNext('**/admin/templates/create');
         await page.locator('[data-template-save]').click();
         await createSave.started;
@@ -265,7 +265,7 @@ const holdNext = async (pattern, allowCanceled = false) => {
         phase = 'reload after slow edit reply';
         await page.reload(); await recover();
         assert.equal(await field('preheader').inputValue(), 'Newer typing during an edit save');
-        phase = 'final edit saves selected template draft';
+        phase = 'final edit saves the selected template';
         await field('preheader').fill(inserted.preheader);
         await page.locator('[data-template-save]').click(); await page.getByRole('status').filter({ hasText: /^Template saved\.$/ }).waitFor(); await enhanced(page);
         record('Typing during slow create and edit saves survives reload and resumes without duplication');

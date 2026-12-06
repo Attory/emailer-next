@@ -26,7 +26,7 @@ try {
         $editor = json_decode(file_get_contents($directory.'/browser-result.json'), true, flags: JSON_THROW_ON_ERROR);
         $version = $db->fetchOne('SELECT published_version_id FROM email_template WHERE id=?', [$editor['templateId']]);
         if (!is_string($version)) {
-            throw new RuntimeException('The separately verified test template is not published.');
+            throw new RuntimeException('The test template is no longer available.');
         }
         $csv = $directory.'/maintenance-recipients.csv';
         file_put_contents($csv, "email,first_name\nupdate-one@example.test,One\nupdate-two@example.test,Two\n");
