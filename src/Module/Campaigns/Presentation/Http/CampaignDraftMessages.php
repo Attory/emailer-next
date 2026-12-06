@@ -12,7 +12,7 @@ final class CampaignDraftMessages
             return 'Campaign fields must be ordinary text values. Your other entries are retained; check the form and retry Save draft.';
         }
         if ($failure instanceof \InvalidArgumentException && \in_array($failure->getMessage(), ['Published template version is unavailable.', 'Template version is invalid.'], true)) {
-            return 'Select an available template and explicitly Publish its version in Templates before testing or reviewing this campaign. Your campaign draft is still saved; no message was sent.';
+            return 'Choose a saved, active template before testing or reviewing this campaign. Your campaign draft is still saved; no message was sent.';
         }
         $safe = [
             'CSV column mapping must use different columns within the uploaded file.',
@@ -71,7 +71,7 @@ final class CampaignDraftMessages
             'Review and commit the uploaded recipients first.',
             'Select a saved template before sending a test.',
             'Sending rate must be a whole number.',
-            'That template is no longer selectable. Refresh the template choices and select an available version.',
+            'That template is no longer selectable. Refresh the template choices and select a saved template.',
             'Use 1–600 messages per minute, or leave blank to use the installation limit.',
         ];
         if (($failure instanceof \InvalidArgumentException || $failure instanceof \DomainException) && \in_array($failure->getMessage(), $safe, true)) {

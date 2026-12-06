@@ -336,7 +336,7 @@ final readonly class CampaignManager implements Contract\CampaignUpdateStatus
         if ('' !== $version && !\in_array($version, array_column($this->preparation->campaignOptions($actor), 'id'), true)) {
             // Keep a previously selected immutable version, even if it is no longer the newest.
             if (null === $id || $version !== $this->connection->fetchOne('SELECT template_version_id FROM campaign WHERE id = ?', [$id])) {
-                throw new \InvalidArgumentException('That template is no longer selectable. Refresh the template choices and select an available version.');
+                throw new \InvalidArgumentException('That template is no longer selectable. Refresh the template choices and select a saved template.');
             }
         }
         $listIds = array_values(array_unique($listIds));
