@@ -155,8 +155,12 @@ final class Phase13OwnerWorkflowTest extends KernelTestCase
         $draft = $campaigns->prepareDraft($owner, 'Existing published newsletter', $this->phase4String($first['id']), [$list]);
         $campaigns->submitForReview($owner, $draft['id']);
         $stored = $db->fetchAssociative('SELECT * FROM template_version WHERE id = ?', [$first['id']]);
-        $edited = $templates->edit($owner, $id, 'Edited', 'New subject', 'New preview', '<p>New content</p>', 'New content');
-        self::assertNotSame($first['id'], $edited);
+        $edited = $templates->saveDraft($owner, $id, 'Original', 'New subject', 'New preview', '<p>New content</p>', 'New content');
+        self::assertSame($id, $edited['id']);
+        self::assertNotSame($first['id'], $edited['version']);
+        $new = $templates->saveDraft($owner, $id, 'Edited', 'Copy subject', '', '<p>Separate copy</p>', '');
+        self::assertNotSame($id, $new['id']);
+        self::assertSame('New subject', $templates->draftInfo($owner, $id)['subject']);
         self::assertSame($stored, $db->fetchAssociative('SELECT * FROM template_version WHERE id = ?', [$first['id']]));
         self::assertSame('published', $db->fetchOne('SELECT status FROM email_template WHERE id = ?', [$id]));
         self::assertSame($first['id'], $db->fetchOne('SELECT published_version_id FROM email_template WHERE id = ?', [$id]));
@@ -179,7 +183,10 @@ final class Phase13OwnerWorkflowTest extends KernelTestCase
         self::assertSame('draft', $db->fetchOne('SELECT status FROM email_template WHERE id = ?', [$copy]));
         self::assertSame(1, $this->phase4Int($db->fetchOne('SELECT COUNT(*) FROM campaign')));
         self::assertSame('review', $campaigns->detail($owner, $draft['id'])['state']);
-        $published = $this->phase4Service(\App\Module\Templates\Application\Contract\PublishedTemplateProvider::class)->get($this->phase4String($first['id']));
+        $templates->publish($owner, $id, $edited['version']);
+        self::assertFalse($db->fetchAssociative('SELECT * FROM template_version WHERE id = ?', [$first['id']]));
+        self::assertSame($stored, $db->fetchAssociative('SELECT * FROM campaign_template_revision WHERE id = ?', [$first['id']]));
+        $published = $this->phase4Service(\App\Module\Templates\Application\Contract\PublishedTemplateProvider::class)->get($this->phase4String($first['id']), retained: true);
         self::assertSame('Subject', $published['subject']);
         $campaigns->approve($owner, $draft['id'], $this->phase4Int($campaigns->detail($owner, $draft['id'])['operation_version']), true);
         self::assertSame('Subject', $db->fetchOne('SELECT subject FROM campaign_content_snapshot WHERE campaign_id = ?', [$draft['id']]));

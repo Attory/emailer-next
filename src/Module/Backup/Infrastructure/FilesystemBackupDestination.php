@@ -123,6 +123,22 @@ final readonly class FilesystemBackupDestination implements ExternalBackupDestin
         }
     }
 
+    public function hasCopy(string $objectName, int $bytes): bool
+    {
+        if (1 > $bytes || 1 !== preg_match('/^backup-[0-9a-f-]{36}\.enxbackup$/D', $objectName)) {
+            return false;
+        }
+        try {
+            $path = $this->safeRoot().'/'.$objectName;
+            clearstatcache(true, $path);
+            $stat = @lstat($path);
+
+            return \is_array($stat) && 0o100000 === ($stat['mode'] & 0o170000) && 1 === $stat['nlink'] && 0 === ($stat['mode'] & 0o077) && $bytes === $stat['size'] && is_readable($path);
+        } catch (\RuntimeException) {
+            return false;
+        }
+    }
+
     public function delete(string $objectName): bool
     {
         if (1 !== preg_match('/^backup-[0-9a-f-]{36}\.enxbackup$/', $objectName)) {

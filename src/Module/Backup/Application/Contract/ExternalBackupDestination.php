@@ -11,5 +11,7 @@ interface ExternalBackupDestination
     /** @param array{id: string, path: string, sha256: string, bytes: int} $backup */
     public function transfer(array $backup): void;
 
+    public function hasCopy(string $objectName, int $bytes): bool;
+
     public function delete(string $objectName): bool;
 }

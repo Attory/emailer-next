@@ -20,6 +20,7 @@ target_version="$(awk '
 # Native maintenance packages accept only their signed immediate predecessor.
 case "$target_version" in
     1.3.13) maintenance_source=1.3.12; maintenance_commit=9c4a718eafabf287c2b9576990885bba838e2a8c ;;
+    1.3.14) maintenance_source=1.3.13; maintenance_commit=963c3050a0ac7c2fa022b761136cf65cc7c7abfb ;;
     *) maintenance_source=; maintenance_commit= ;;
 esac
 cd "$project_root"
@@ -106,6 +107,8 @@ source_epoch="$(git show -s --format=%ct HEAD)"
 supported_sources=${maintenance_source:-1.0.6,1.1.0,1.2.1,1.2.2,1.3.0,1.3.1,1.3.2,1.3.3,1.3.4,1.3.5}
 minimum_source=${maintenance_source:-1.0.6}
 minimum_schema=20261015000000
+target_schema=20261025000000
+if [ "$target_version" = 1.3.14 ]; then target_schema=20261206000000; fi
 historical_versions=(105 106 110 121 122 130 131 132 133 134 135)
 if [ -n "$maintenance_source" ]; then
     minimum_schema=20261025000000
@@ -116,8 +119,8 @@ docker run --rm --user root --network none -v "$project_root:/tools:ro" -v "$sta
     mkdir -m0700 /rehearsals/test-keys
     mkdir -m0755 /rehearsals/target-package
     php /tools/tools/release/generate-test-keypair.php /rehearsals/test-keys/signing.key /rehearsals/target-package/ripe.pub
-    php /tools/tools/release/build-package.php --artifact=/tools/build/artifact --output=/rehearsals/target-package --version="$3" --source="$1" --minimum-source="$4" --supported-sources="$5" --minimum-schema="$6" --schema=20261025000000 --rollback-schema-compatible=false --signing-key=/rehearsals/test-keys/signing.key --source-date-epoch="$2" >/dev/null
-' bash "$source_commit" "$source_epoch" "$target_version" "$minimum_source" "$supported_sources" "$minimum_schema"
+    php /tools/tools/release/build-package.php --artifact=/tools/build/artifact --output=/rehearsals/target-package --version="$3" --source="$1" --minimum-source="$4" --supported-sources="$5" --minimum-schema="$6" --schema="$7" --rollback-schema-compatible=false --signing-key=/rehearsals/test-keys/signing.key --source-date-epoch="$2" >/dev/null
+' bash "$source_commit" "$source_epoch" "$target_version" "$minimum_source" "$supported_sources" "$minimum_schema" "$target_schema"
 for version in "${historical_versions[@]}"; do
     case "$version" in
         maintenance) historical_commit="$maintenance_commit" ;;

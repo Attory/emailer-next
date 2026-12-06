@@ -54,9 +54,9 @@ final class TemplatesController extends AbstractController
             return $this->formError($request, 'create', '', null, 'The page security check expired. Your entries are still here. Reload the editor and restore your draft before trying again.', Response::HTTP_BAD_REQUEST);
         }
         try {
-            $id = $this->templates->create($this->user(), ...$this->content($request));
+            $saved = $this->templates->saveDraft($this->user(), null, ...$this->content($request));
 
-            return $this->saved($request, $id, 'create');
+            return $this->saved($request, $saved['id'], $saved['version']);
         } catch (AccessDeniedException $exception) {
             throw $exception;
         } catch (\Throwable $exception) {
@@ -90,12 +90,15 @@ final class TemplatesController extends AbstractController
             }
             try {
                 if ($duplicate) {
-                    $id = $this->templates->duplicate($this->user(), $id, $request->request->getString('name'));
-                } else {
-                    $this->templates->edit($this->user(), $id, $request->request->getString('name'), $request->request->getString('subject'), $request->request->getString('preheader'), $request->request->getString('html_body'), $request->request->getString('text_body'));
+                    $newId = $this->templates->duplicate($this->user(), $id, $request->request->getString('name'));
+                    $this->addFlash('success', 'Template draft saved.');
+
+                    return $this->redirectToRoute('admin_template_edit', ['id' => $newId] + $this->campaignReturn($request), Response::HTTP_SEE_OTHER);
                 }
 
-                return $this->saved($request, $id, $operation);
+                $saved = $this->templates->saveDraft($this->user(), $id, ...$this->content($request));
+
+                return $this->saved($request, $saved['id'], $saved['version']);
             } catch (AccessDeniedException $exception) {
                 throw $exception;
             } catch (\Throwable $exception) {
@@ -112,28 +115,9 @@ final class TemplatesController extends AbstractController
     }
 
     #[Route('/{id}/versions', name: 'admin_template_versions', requirements: ['id' => '[0-9a-f-]{36}'], methods: ['GET', 'HEAD'])]
-    public function versions(string $id): Response
+    public function versions(Request $request, string $id): Response
     {
-        return $this->versionsForm($id);
-    }
-
-    #[Route('/{id}/versions/create', name: 'admin_template_version_create', requirements: ['id' => '[0-9a-f-]{36}'], methods: ['POST'])]
-    public function createVersion(Request $request, string $id): Response
-    {
-        if (!$this->csrf($request, 'template-version-create-'.$id)) {
-            return $this->formError($request, 'version', $id, null, 'The page security check expired. Your entries are still here. Reload the editor and restore your draft before trying again.', Response::HTTP_BAD_REQUEST);
-        }
-        try {
-            $content = $this->content($request);
-            array_shift($content);
-            $this->templates->addVersion($this->user(), $id, ...$content);
-
-            return $this->saved($request, $id, 'version');
-        } catch (AccessDeniedException $exception) {
-            throw $exception;
-        } catch (\Throwable $exception) {
-            return $this->formError($request, 'version', $id, null, TemplateEditorMessages::save($exception), TemplateEditorMessages::status($exception));
-        }
+        return $this->redirectToRoute('admin_template_edit', ['id' => $id] + $this->campaignReturn($request));
     }
 
     #[Route('/{id}/versions/{versionId}/publish', name: 'admin_template_publish', requirements: ['id' => '[0-9a-f-]{36}', 'versionId' => '[0-9a-f-]{36}'], methods: ['POST'])]
@@ -149,7 +133,7 @@ final class TemplatesController extends AbstractController
             $this->addFlash('error', 'Template publication was not accepted.');
         }
 
-        return $this->redirectToRoute('admin_template_versions', ['id' => $id] + $this->campaignReturn($request), Response::HTTP_SEE_OTHER);
+        return $this->redirectToRoute('admin_template_edit', ['id' => $id] + $this->campaignReturn($request), Response::HTTP_SEE_OTHER);
     }
 
     #[Route('/{id}/archive', name: 'admin_template_archive', requirements: ['id' => '[0-9a-f-]{36}'], methods: ['POST'])]
@@ -166,6 +150,22 @@ final class TemplatesController extends AbstractController
         }
 
         return $this->redirectToRoute('admin_templates', $this->campaignReturn($request), Response::HTTP_SEE_OTHER);
+    }
+
+    #[Route('/preview-draft', name: 'admin_template_preview_draft', methods: ['POST'])]
+    public function previewDraft(Request $request): Response
+    {
+        if (!$this->isCsrfTokenValid('template-preview', $request->request->getString('_preview_token'))) {
+            return $this->badRequest();
+        }
+        [, $subject, $preheader, $html, $text] = $this->content($request);
+        try {
+            $preview = $this->templates->previewDraft($this->user(), $subject, $preheader, $html, $text);
+
+            return $this->render('admin/template-preview.html.twig', ['preview' => $preview], new Response(headers: ['Cache-Control' => 'private, no-store']));
+        } catch (\InvalidArgumentException $exception) {
+            return $this->render('admin/template-preview.html.twig', ['error' => TemplateEditorMessages::save($exception)], new Response(status: Response::HTTP_UNPROCESSABLE_ENTITY, headers: ['Cache-Control' => 'private, no-store']));
+        }
     }
 
     #[Route('/versions/{versionId}/preview', name: 'admin_template_preview', requirements: ['versionId' => '[0-9a-f-]{36}'], methods: ['GET', 'HEAD'])]
@@ -250,13 +250,11 @@ final class TemplatesController extends AbstractController
         $route = match ($kind) {
             'create' => 'admin_template_create',
             'edit' => 'admin_template_edit',
-            'version' => 'admin_template_version_create',
             default => throw new \LogicException('Unknown template editor.'),
         };
         $purpose = match ($kind) {
             'create' => 'template-create',
             'edit' => 'template-edit-'.$id,
-            'version' => 'template-version-create-'.$id,
         };
         $galleryError = null;
         try {
@@ -300,14 +298,6 @@ final class TemplatesController extends AbstractController
             'editor' => 'edit' === $operation ? $this->editor('edit', $id, $values, $error, $notice, $selected, $unsaved) : null], new Response(status: $status));
     }
 
-    /** @param array<string, string> $values */
-    private function versionsForm(string $id, array $values = [], ?string $error = null, int $status = Response::HTTP_OK, ?string $notice = null, ?string $selected = null, bool $unsaved = false): Response
-    {
-        return $this->render('admin/template-versions.html.twig', ['template_id' => $id,
-            'versions' => $this->templates->versions($this->user(), $id),
-            'editor' => $this->editor('version', $id, array_replace($this->values(), $values), $error, $notice, $selected, $unsaved)], new Response(status: $status));
-    }
-
     /** @return array<string, string> */
     private function campaignReturn(Request $request): array
     {
@@ -328,9 +318,6 @@ final class TemplatesController extends AbstractController
             return $this->json(['errors' => [$message]], $status);
         }
         $values = $this->values($request);
-        if ('version' === $kind) {
-            return $this->versionsForm($id, $values, $message, $status);
-        }
         if (null !== $template && \in_array($kind, ['edit', 'duplicate'], true)) {
             return $this->editForm($id, $template, $kind, $values, $message, $status);
         }
@@ -338,23 +325,20 @@ final class TemplatesController extends AbstractController
         return $this->renderCreateEditor($values, $message, $status);
     }
 
-    private function saved(Request $request, string $id, string $kind): Response
+    private function saved(Request $request, string $id, string $versionId): Response
     {
-        $return = $request->request->getString('return_campaign', $request->query->getString('return_campaign'));
-        $context = 1 === preg_match('/\A[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\z/', $return) ? ['return_campaign' => $return] : [];
-        $redirect = $this->generateUrl('admin_template_versions', ['id' => $id] + $context);
+        $redirect = $this->generateUrl('admin_template_edit', ['id' => $id] + $this->campaignReturn($request));
         if ($this->wantsJson($request)) {
-            $next = 'version' === $kind ? 'version' : 'edit';
-            $purpose = 'version' === $next ? 'template-version-create-'.$id : 'template-edit-'.$id;
-
-            return $this->json(['saved' => true, 'redirect' => $redirect, 'next_editor' => [
-                'kind' => $next, 'id' => $id, 'key' => $next.'-'.$id,
-                'action' => $this->generateUrl('version' === $next ? 'admin_template_version_create' : 'admin_template_edit', ['id' => $id] + $context),
-                'url' => $this->generateUrl('version' === $next ? 'admin_template_versions' : 'admin_template_edit', ['id' => $id] + $context),
-                'token' => $this->tokens->getToken($purpose)->getValue(),
+            return $this->json(['saved' => true, 'next_editor' => [
+                'id' => $id,
+                'key' => 'edit-'.$id,
+                'url' => $redirect,
+                'token' => $this->tokens->getToken('template-edit-'.$id)->getValue(),
+                'publish_url' => $this->generateUrl('admin_template_publish', ['id' => $id, 'versionId' => $versionId]),
+                'publish_token' => $this->tokens->getToken('template-publish-'.$versionId)->getValue(),
             ]]);
         }
-        $this->addFlash('success', 'Template draft saved. Publication is a separate action; previously sent content is unchanged.');
+        $this->addFlash('success', 'Template draft saved.');
 
         return $this->redirect($redirect, Response::HTTP_SEE_OTHER);
     }
@@ -369,16 +353,14 @@ final class TemplatesController extends AbstractController
         $kind = $request->request->getString('_editor_kind', 'create');
         $id = $request->request->getString('_editor_id');
         $notice = null === $asset ? null : 'Image uploaded and saved in the gallery. Choose Insert image when you are ready; your template entries are unchanged.';
-        if (\in_array($kind, ['edit', 'version'], true) && 1 === preg_match('/\A[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\z/', $id)) {
+        if ('edit' === $kind && 1 === preg_match('/\A[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\z/', $id)) {
             try {
                 $template = $this->templates->draftInfo($this->user(), $id);
             } catch (\InvalidArgumentException) {
                 return $this->renderCreateEditor($values, $error ?? 'The earlier template is unavailable. Your entries are retained here; keep a copy before choosing another template.', $status, $notice, $asset['id'] ?? null, true);
             }
 
-            return 'edit' === $kind
-                ? $this->editForm($id, $template, 'edit', $values, $error, $status, $notice, $asset['id'] ?? null, true)
-                : $this->versionsForm($id, $values, $error, $status, $notice, $asset['id'] ?? null, true);
+            return $this->editForm($id, $template, 'edit', $values, $error, $status, $notice, $asset['id'] ?? null, true);
         }
 
         return $this->renderCreateEditor($values, $error, $status, $notice, $asset['id'] ?? null, true);

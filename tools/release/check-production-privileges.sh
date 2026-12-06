@@ -43,10 +43,10 @@ php "$project_root/tools/release/build-package.php" \
     --output="$temporary_root/output" \
     --version=${EMAILER_REHEARSAL_TARGET_VERSION} \
     --source="$(git -C "$project_root" rev-parse HEAD)" \
-    --minimum-source=1.0.6 \
-    --supported-sources=1.0.6,1.1.0,1.2.1,1.2.2,1.3.0,1.3.1,1.3.2,1.3.3,1.3.4,1.3.5 \
-    --minimum-schema=20261015000000 \
-    --schema=20261025000000 \
+    --minimum-source=1.3.13 \
+    --supported-sources=1.3.13 \
+    --minimum-schema=20261025000000 \
+    --schema=20261206000000 \
     --rollback-schema-compatible=false \
     --signing-key="$temporary_root/signing.key" \
     --source-date-epoch="$(git -C "$project_root" show -s --format=%ct HEAD)" >/dev/null
@@ -61,7 +61,7 @@ EMAILER_RUNTIME_DIR="$temporary_root/update-runtime" \
 EMAILER_SECRET_KEY_FILE="$temporary_root/keys/master.key" \
 EMAILER_RELEASE_PUBLIC_KEY_FILE="$temporary_root/release.pub" \
 EMAILER_RELEASES_DIR="$temporary_root/releases" \
-EMAILER_UPDATE_SOURCE_VERSION=1.0.6 \
+EMAILER_UPDATE_SOURCE_VERSION=1.3.13 \
 LOCK_DSN=flock \
 php "$temporary_root/runner/bin/console" emailer:release:install "$temporary_root/output/emailer-next-${EMAILER_REHEARSAL_TARGET_VERSION}.zip" --no-interaction >/dev/null
 

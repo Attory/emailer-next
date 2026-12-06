@@ -28,6 +28,14 @@ final readonly class OperationsRunner
         try {
             $policy = $this->policy->current();
             $results = [];
+            if (1 === $policy['backup_automation_enabled'] && $this->due('backup', (int) $policy['backup_interval_hours'])) {
+                $results['backup'] = $this->execute('backup', function () use ($policy): string {
+                    $this->backups->createAndTransfer((string) $policy['backup_destination_type']);
+
+                    return 'verified_external_copy';
+                });
+            }
+
             if ($this->due('doctor', (int) $policy['doctor_interval_hours'])) {
                 $results['doctor'] = $this->execute('doctor', function (): string {
                     $result = $this->health->runScheduled();
@@ -47,13 +55,6 @@ final readonly class OperationsRunner
                     return 'bounded_batch_completed';
                 });
             }
-            if (1 === $policy['backup_automation_enabled'] && $this->due('backup', (int) $policy['backup_interval_hours'])) {
-                $results['backup'] = $this->execute('backup', function () use ($policy): string {
-                    $this->backups->createAndTransfer((string) $policy['backup_destination_type']);
-
-                    return 'verified_external_copy';
-                });
-            }
 
             return [] === $results ? ['scheduler' => 'nothing_due'] : $results;
         } finally {
@@ -63,7 +64,7 @@ final readonly class OperationsRunner
 
     private function due(string $operation, int $intervalHours): bool
     {
-        $last = $this->connection->fetchOne("SELECT finished_at FROM operations_run WHERE operation = ? AND status = 'succeeded' ORDER BY finished_at DESC LIMIT 1", [$operation]);
+        $last = $this->connection->fetchOne("SELECT CASE WHEN operation = 'backup' THEN started_at ELSE finished_at END FROM operations_run WHERE operation = ? AND status = 'succeeded' ORDER BY finished_at DESC LIMIT 1", [$operation]);
         if (!\is_string($last)) {
             return true;
         }

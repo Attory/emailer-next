@@ -640,7 +640,8 @@ Email addresses must be normalized conservatively. Do not alter local-part case 
 
 ### 12.1 Template model
 
-- Template metadata and immutable versions.
+- One current editable template per unique name. Saving with the same name replaces its draft; saving with a new name creates a separate template.
+- Saved revisions are immutable. The current draft and any separately published revision remain available until superseded in their respective roles.
 - Draft and published states.
 - Subject, preheader, HTML body, plain-text body.
 - Safe merge fields, such as:
@@ -651,7 +652,7 @@ Email addresses must be normalized conservatively. Do not alter local-part case 
   - `{{ view_in_browser_url }}`
   - optional `{{ rsvp_url }}`
 - Unknown required merge fields block publication.
-- Every campaign snapshots the template version used.
+- Every campaign retains the exact revision it selected, including unpublished draft selections. Approved content snapshots remain immutable and independent of template edits.
 
 ### 12.2 Content safety
 
@@ -676,7 +677,8 @@ Email addresses must be normalized conservatively. Do not alter local-part case 
 
 - Create, clone, edit, preview, test, publish, archive.
 - Delete means archive when referenced by a campaign.
-- Permanent deletion requires Owner authorization and is impossible when retention rules require preservation.
+- Permanent deletion of a whole template requires Owner authorization and is impossible when retention rules require preservation.
+- Superseded reusable revisions may be deleted automatically after campaign and approval references point to verified retained content. Preserve all campaign states, revision identities, content, test and approval history, and any records subject to retention. This cleanup never deletes a whole template or a campaign.
 - No public template-delete endpoint.
 
 ---
