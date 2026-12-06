@@ -59,7 +59,7 @@ REGEX;
         self::assertStringContainsString("' bash \"\$source_commit\" \"\$source_epoch\" \"\$target_version\"", $rehearsals);
         self::assertStringContainsString('target="$state_root/target-package/emailer-next-$target_version.zip"', $rehearsals);
         self::assertStringContainsString('--minimum-source=1.3.14', $tooling);
-        self::assertStringContainsString('--supported-sources=1.3.14', $tooling);
+        self::assertStringContainsString('--supported-sources=1.3.14,1.3.15', $tooling);
         self::assertStringContainsString('--minimum-schema=20261206000000', $tooling);
         self::assertStringContainsString('--schema=20261206000000', $tooling);
         self::assertStringContainsString('supported_source=1.3.14', $tooling);

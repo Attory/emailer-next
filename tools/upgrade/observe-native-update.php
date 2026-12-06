@@ -10,7 +10,7 @@ if ('1' !== getenv('EMAILER_ISOLATED_REHEARSAL') || 2 !== $argc || !in_array($ar
 $sourceVersion = getenv('EMAILER_REHEARSAL_NATIVE_SOURCE') ?: '1.0.6';
 $sourceName = getenv('EMAILER_REHEARSAL_NATIVE_SOURCE_ROOT') ?: $sourceVersion;
 $converted = '1' === getenv('EMAILER_REHEARSAL_NATIVE_CONVERTED');
-if (!in_array($sourceVersion, ['1.0.5', '1.0.6', '1.1.0', '1.2.1', '1.2.2', '1.3.0', '1.3.1', '1.3.2', '1.3.3', '1.3.4', '1.3.5', '1.3.12', '1.3.13', '1.3.14'], true) || !in_array($sourceName, [$sourceVersion, 'ripe-'.$sourceVersion], true)) {
+if (!in_array($sourceVersion, ['1.0.5', '1.0.6', '1.1.0', '1.2.1', '1.2.2', '1.3.0', '1.3.1', '1.3.2', '1.3.3', '1.3.4', '1.3.5', '1.3.12', '1.3.13', '1.3.14', '1.3.15'], true) || !in_array($sourceName, [$sourceVersion, 'ripe-'.$sourceVersion], true)) {
     throw new RuntimeException('Unsupported isolated native source.');
 }
 require '/tools/vendor/autoload.php';
@@ -99,7 +99,7 @@ if ('1' === getenv('EMAILER_REHEARSAL_NATIVE_LIVE_EVIDENCE')) {
     $state = $controls->status();
     if (is_file('/rehearsal/recovered-source-pause.json')) {
         $pause = App\Module\Release\Application\EditionData::read('/rehearsal/recovered-source-pause.json');
-        if ('emailer-recovered-source-pause-v1' !== ($pause['format'] ?? null) || ($proof['previous_operation_id'] ?? null) !== ($pause['operation'] ?? null) || (in_array($sourceVersion, ['1.3.5', '1.3.12', '1.3.13', '1.3.14'], true) ? 'paused' : 'unknown') !== $state['owner']) {
+        if ('emailer-recovered-source-pause-v1' !== ($pause['format'] ?? null) || ($proof['previous_operation_id'] ?? null) !== ($pause['operation'] ?? null) || (in_array($sourceVersion, ['1.3.5', '1.3.12', '1.3.13', '1.3.14', '1.3.15'], true) ? 'paused' : 'unknown') !== $state['owner']) {
             throw new RuntimeException('A legacy source Pause after recovery lost its independent intent.');
         }
     }
@@ -150,7 +150,7 @@ foreach ($e['tables'] as $table => $evidence) {
                 continue;
             }
             if ('product_identity' === $table && 'schema_version' === $key) {
-                if (('after' === $argv[1] ? (in_array($targetVersion, ['1.3.14', '1.3.15'], true) ? '20261206000000' : '20261025000000') : $value) !== $actual[$key]) {
+                if (('after' === $argv[1] ? (in_array($targetVersion, ['1.3.14', '1.3.15', '1.3.16'], true) ? '20261206000000' : '20261025000000') : $value) !== $actual[$key]) {
                     throw new RuntimeException('Native product identity schema is inconsistent.');
                 }
                 continue;
@@ -197,7 +197,7 @@ if ('1.0.5' === $sourceVersion && 'after' === $argv[1]) {
 }
 foreach (('1.0.5' === $sourceVersion && 'after' === $argv[1] ? [] : $e['schema']) as $table => $expected) {
     $ddl = $c->fetchAssociative('SHOW CREATE TABLE '.$c->quoteSingleIdentifier($table));
-    if ('after' === $argv[1] && 'campaign' === $table && !in_array($sourceVersion, ['1.3.3', '1.3.4', '1.3.5', '1.3.12', '1.3.13', '1.3.14'], true)) {
+    if ('after' === $argv[1] && 'campaign' === $table && !in_array($sourceVersion, ['1.3.3', '1.3.4', '1.3.5', '1.3.12', '1.3.13', '1.3.14', '1.3.15'], true)) {
         $expected = str_replace('`template_version_id` char(36) NOT NULL,', '`template_version_id` char(36) DEFAULT NULL,', $expected, $changes);
         if (1 !== $changes) {
             throw new RuntimeException('Source campaign nullable migration proof is not exact.');
@@ -240,7 +240,7 @@ if ($converted) {
         throw new RuntimeException('Native list workflow changed.');
     }
 }
-if ((in_array($targetVersion, ['1.3.14', '1.3.15'], true) ? 18 : 17) !== (int) $c->fetchOne('SELECT COUNT(*) FROM doctrine_migration_versions') || ('/rehearsal/source-releases/'.$targetVersion) !== realpath('/rehearsal/source-releases/current')) {
+if ((in_array($targetVersion, ['1.3.14', '1.3.15', '1.3.16'], true) ? 18 : 17) !== (int) $c->fetchOne('SELECT COUNT(*) FROM doctrine_migration_versions') || ('/rehearsal/source-releases/'.$targetVersion) !== realpath('/rehearsal/source-releases/current')) {
     throw new RuntimeException('Native target schema or active root is inconsistent.');
 }
 echo json_encode(['actual_native_update' => true, 'source_version' => $sourceVersion, 'target_version' => $targetVersion, 'converted_source' => $converted, 'original_business_audit_and_backup_rows_verified' => $verified, 'original_crypto_unchanged' => true, 'new_emitted_messages' => 0], JSON_THROW_ON_ERROR)."\n";

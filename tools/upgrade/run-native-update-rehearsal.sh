@@ -13,6 +13,7 @@ output_directory="$(realpath "$4")"
 expected_commit="$5"
 source_version="${EMAILER_REHEARSAL_NATIVE_SOURCE:-1.0.6}"
 case "$source_version" in
+    1.3.15) source_commit=b46c6251084f81f57694e728d893f538a446c89d ;;
     1.3.14) source_commit=27464d057ba2da49d993e6fa19aa5f0acaf6335d ;;
     1.3.13) source_commit=963c3050a0ac7c2fa022b761136cf65cc7c7abfb ;;
     1.3.12) source_commit=9c4a718eafabf287c2b9576990885bba838e2a8c ;;
@@ -49,7 +50,7 @@ else
     mkdir -m0755 "$case_root"
     log_root="$case_root"
 fi
-touch "$log_root/source-install.log" "$log_root/source-fixture.log" "$log_root/owner-enrollment.log" "$log_root/update.log" "$log_root/preservation.log"
+touch "$log_root/same-version.log" "$log_root/source-install.log" "$log_root/source-fixture.log" "$log_root/owner-enrollment.log" "$log_root/update.log" "$log_root/preservation.log"
 run() {
     local options=()
     if [ -n "${rehearsal_detach:-}" ]; then options+=(--detach); fi
@@ -93,7 +94,7 @@ run bash -euc 'set -a; source /rehearsal/runtime.env; set +a; php /tools/tools/u
 rehearsal_user=1000 run bash -euc 'set -a; source /rehearsal/runtime.env; set +a; printf "%s\n%s\n" "Synthetic native recovery passphrase only" "Synthetic native recovery passphrase only" | php /rehearsal/source-releases/${EMAILER_REHEARSAL_NATIVE_SOURCE_ROOT}/bin/console emailer:secrets:export-recovery-key' >> "$log_root/source-fixture.log" 2>&1
 fi
 run php /tools/tools/upgrade/extract-rehearsal-target.php
-if [ "$source_version" = 1.0.5 ] || [ "$source_version" = 1.3.3 ] || [ "$source_version" = 1.3.4 ] || [ "$source_version" = 1.3.5 ] || [ "$source_version" = 1.3.12 ] || [ "$source_version" = 1.3.13 ] || [ "$source_version" = 1.3.14 ]; then
+if [ "$source_version" = 1.0.5 ] || [ "$source_version" = 1.3.3 ] || [ "$source_version" = 1.3.4 ] || [ "$source_version" = 1.3.5 ] || [ "$source_version" = 1.3.12 ] || [ "$source_version" = 1.3.13 ] || [ "$source_version" = 1.3.14 ] || [ "$source_version" = 1.3.15 ]; then
     run bash -euc 'set -a; source /rehearsal/updater.env; set +a; php /tools/tools/upgrade/prepare-native-production.php'
     if [ "$source_version" = 1.3.5 ]; then
         run bash -euc 'set -a; source /rehearsal/updater.env; set +a; php /tools/tools/upgrade/seed-published-control-footprint.php' >> "$log_root/preservation.log"
@@ -173,5 +174,21 @@ if [ "${EMAILER_REHEARSAL_NATIVE_POSTCORE_PAUSE:-0}" = 1 ]; then
     rehearsal_user=1000 run bash -euc 'set -a; source /rehearsal/runtime.env; set +a; php /rehearsal/source-releases/1.3.4/bin/console emailer:delivery:quiesce --no-interaction' >> "$log_root/preservation.log" 2>&1
 fi
 run bash /tools/tools/upgrade/finish-native-with-live-services.sh >> "$log_root/preservation.log" 2>&1
+if [ "$EMAILER_REHEARSAL_TARGET_VERSION" = 1.3.16 ]; then
+    # Metadata inspection intentionally allows verification of the current
+    # signed package. The mutating updater must reject an authenticated replay.
+    if run bash -euc '
+        set -a
+        source /rehearsal/updater.env
+        export EMAILER_UPDATE_SOURCE_VERSION="$EMAILER_REHEARSAL_TARGET_VERSION"
+        set +a
+        archive="/package/emailer-next-${EMAILER_REHEARSAL_TARGET_VERSION}.zip"
+        php /rehearsal/target/bin/console emailer:release:update "$archive" --source-package="$archive" --approved-target="$EMAILER_REHEARSAL_TARGET_VERSION" --no-interaction --no-ansi
+    ' >"$log_root/same-version.log" 2>&1; then
+        printf 'Updater accepted a same-version update.\n' >&2
+        exit 1
+    fi
+    grep -Fq 'Release downgrade or same-version update is not allowed.' "$log_root/same-version.log"
+fi
 verify_converted_functionality
 printf 'Actual native Ripe %s to %s update completed: %s\n' "$source_version" "$EMAILER_REHEARSAL_TARGET_VERSION" "$case_root"

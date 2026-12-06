@@ -74,6 +74,10 @@ final class NativePatchRecoveryTest extends TestCase
         self::assertTrue($pair->invoke($manager, '1.3.12', '1.3.13'));
         self::assertTrue($pair->invoke($manager, '1.3.13', '1.3.14'));
         self::assertTrue($pair->invoke($manager, '1.3.14', '1.3.15'));
+        self::assertTrue($pair->invoke($manager, '1.3.14', '1.3.16'));
+        self::assertTrue($pair->invoke($manager, '1.3.15', '1.3.16'));
+        self::assertFalse($pair->invoke($manager, '1.3.15', '1.3.15'));
+        self::assertFalse($pair->invoke($manager, '1.3.13', '1.3.16'));
         self::assertFalse($pair->invoke($manager, '1.3.13', '1.3.15'));
         self::assertFalse($pair->invoke($manager, '1.3.14', '1.3.9'));
         self::assertFalse($pair->invoke($manager, '1.3.12', '1.3.14'));
