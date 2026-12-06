@@ -20,6 +20,7 @@ target_version="$(awk '
 # Native maintenance packages accept only their signed immediate predecessor.
 case "$target_version" in
     1.3.13) maintenance_source=1.3.12; maintenance_commit=9c4a718eafabf287c2b9576990885bba838e2a8c ;;
+    1.3.15) maintenance_source=1.3.14; maintenance_commit=27464d057ba2da49d993e6fa19aa5f0acaf6335d ;;
     1.3.14) maintenance_source=1.3.13; maintenance_commit=963c3050a0ac7c2fa022b761136cf65cc7c7abfb ;;
     *) maintenance_source=; maintenance_commit= ;;
 esac
@@ -108,10 +109,11 @@ supported_sources=${maintenance_source:-1.0.6,1.1.0,1.2.1,1.2.2,1.3.0,1.3.1,1.3.
 minimum_source=${maintenance_source:-1.0.6}
 minimum_schema=20261015000000
 target_schema=20261025000000
-if [ "$target_version" = 1.3.14 ]; then target_schema=20261206000000; fi
+if [ "$target_version" = 1.3.14 ] || [ "$target_version" = 1.3.15 ]; then target_schema=20261206000000; fi
 historical_versions=(105 106 110 121 122 130 131 132 133 134 135)
 if [ -n "$maintenance_source" ]; then
     minimum_schema=20261025000000
+    if [ "$maintenance_source" = 1.3.14 ]; then minimum_schema=20261206000000; fi
     historical_versions=(105 106 maintenance)
 fi
 # Runtime identities always match the source tree: never relabel HEAD as1.0.6.
@@ -161,7 +163,7 @@ for version in "${historical_versions[@]}"; do
     docker run --rm --user root --network none -v "$project_root:/tools:ro" -v "$state_root:/rehearsals" "$app_image" bash -euc '
         export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0="/rehearsals/source$1"
         bash "/rehearsals/source$1/tools/artifact/build.sh" >"/rehearsals/native$1-build.log" 2>&1 || { tail -n100 "/rehearsals/native$1-build.log"; exit 1; }
-        if [ "$1" = maintenance ]; then release="$4"; schema=20261025000000; elif [ "$1" = 105 ]; then release=1.0.5; schema=20261013000000; elif [ "$1" = 106 ]; then release=1.0.6; schema=20261015000000; elif [ "$1" = 110 ]; then release=1.1.0; schema=20261015000000; elif [ "$1" = 121 ]; then release=1.2.1; schema=20261015000000; elif [ "$1" = 122 ]; then release=1.2.2; schema=20261015000000; elif [ "$1" = 130 ]; then release=1.3.0; schema=20261015000000; elif [ "$1" = 131 ]; then release=1.3.1; schema=20261015000000; elif [ "$1" = 133 ]; then release=1.3.3; schema=20261025000000; elif [ "$1" = 135 ]; then release=1.3.5; schema=20261025000000; elif [ "$1" = 134 ]; then release=1.3.4; schema=20261025000000; else release=1.3.2; schema=20261015000000; fi
+        if [ "$1" = maintenance ]; then release="$4"; schema=20261025000000; if [ "$release" = 1.3.14 ]; then schema=20261206000000; fi; elif [ "$1" = 105 ]; then release=1.0.5; schema=20261013000000; elif [ "$1" = 106 ]; then release=1.0.6; schema=20261015000000; elif [ "$1" = 110 ]; then release=1.1.0; schema=20261015000000; elif [ "$1" = 121 ]; then release=1.2.1; schema=20261015000000; elif [ "$1" = 122 ]; then release=1.2.2; schema=20261015000000; elif [ "$1" = 130 ]; then release=1.3.0; schema=20261015000000; elif [ "$1" = 131 ]; then release=1.3.1; schema=20261015000000; elif [ "$1" = 133 ]; then release=1.3.3; schema=20261025000000; elif [ "$1" = 135 ]; then release=1.3.5; schema=20261025000000; elif [ "$1" = 134 ]; then release=1.3.4; schema=20261025000000; else release=1.3.2; schema=20261015000000; fi
         php /tools/tools/release/build-package.php --artifact="/rehearsals/source$1/build/artifact" --output="/rehearsals/native$1-package" --version="$release" --source="$2" --minimum-source=1.0.5 --supported-sources=1.0.5 --minimum-schema=20261013000000 --schema="$schema" --rollback-schema-compatible=false --signing-key=/rehearsals/test-keys/signing.key --source-date-epoch="$3" >/dev/null
     ' bash "$version" "$historical_commit" "$source_epoch" "$maintenance_source"
     cp "$state_root/target-package/ripe.pub" "$state_root/native$version-package/ripe.pub"

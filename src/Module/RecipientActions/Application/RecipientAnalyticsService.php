@@ -11,6 +11,8 @@ use App\Module\RecipientActions\Application\Contract\RecipientUnsubscribeLinks;
 use App\Module\Secrets\Application\Contract\SecretVault;
 use App\Shared\EmailAddress;
 use App\Shared\Identity;
+use App\Shared\RecipientGreeting;
+use App\Shared\TemplateFields;
 use Doctrine\DBAL\Connection;
 
 final readonly class RecipientAnalyticsService implements RecipientAnalyticsLinks, RecipientRsvpLinks
@@ -166,11 +168,10 @@ final readonly class RecipientAnalyticsService implements RecipientAnalyticsLink
         $rsvp = 1 === $this->integer($row['rsvp_enabled']) ? $this->issueRsvp($this->string($row['campaign_id']), $this->string($row['recipient_id']), $this->string($row['scope_id']), $this->string($row['email_canonical'])) : '';
         $values = ['contact.first_name' => \is_string($profile['first_name'] ?? null) ? $profile['first_name'] : '', 'contact.display_name' => \is_string($profile['display_name'] ?? null) ? $profile['display_name'] : '', 'campaign.name' => $this->string($row['name']), 'unsubscribe_url' => $unsubscribe, 'view_in_browser_url' => $runtime['canonical_origin'].'/r/'.rawurlencode($token).'/view', 'rsvp_url' => $rsvp];
         $values['recipient.first_name'] = $values['contact.first_name'];
+        $values['recipient.greeting'] = RecipientGreeting::english($values['contact.first_name']);
         $values['recipient.display_name'] = $values['contact.display_name'];
         $html = $this->string($row['html_body']);
-        foreach ($values as $field => $value) {
-            $html = preg_replace('/\{\{\s*'.preg_quote($field, '/').'\s*\}\}/', htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8'), $html) ?? $html;
-        }
+        $html = TemplateFields::render($html, $values, true);
         if (1 !== preg_match('/\{\{\s*unsubscribe_url\s*\}\}/', $this->string($row['html_body']))) {
             $html .= '<p>'.htmlspecialchars($this->string($row['unsubscribe_footer']), ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8').' <a href="'.htmlspecialchars($unsubscribe, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8').'">Unsubscribe</a></p>';
         }

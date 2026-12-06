@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Module\Templates\Application;
 
+use App\Shared\TemplateFields;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
 
@@ -13,6 +14,7 @@ final readonly class TemplateContentPolicy
         'contact.first_name' => 'Alex (alias of recipient.first_name)',
         'contact.display_name' => 'Alex Example (alias of recipient.display_name)',
         'recipient.first_name' => 'Alex',
+        'recipient.greeting' => 'Hello, Alex! (Hello! without a first name)',
         'recipient.display_name' => 'Alex Example',
         'campaign.name' => 'October news',
         'unsubscribe_url' => 'Unsubscribe link',
@@ -47,6 +49,16 @@ final readonly class TemplateContentPolicy
             ->allowElement('td', ['colspan', 'rowspan'])
             ->allowElement('a', ['href', 'title'])
             ->allowElement('img', ['src', 'alt', 'width', 'height'])
+            ->allowAttribute('style', ['table', 'td', 'th', 'a', 'p', 'h1', 'h2', 'h3', 'span', 'strong', 'img'])
+            ->allowAttribute('bgcolor', ['table', 'td', 'th'])
+            ->allowAttribute('width', ['table', 'td', 'th', 'img'])
+            ->allowAttribute('align', ['table', 'td', 'th'])
+            ->allowAttribute('valign', ['td', 'th'])
+            ->allowAttribute('cellpadding', ['table'])
+            ->allowAttribute('cellspacing', ['table'])
+            ->allowAttribute('border', ['table'])
+            ->allowAttribute('role', ['table'])
+            ->withAttributeSanitizer(new EmailPresentation())
             ->forceAttribute('a', 'rel', 'noopener noreferrer')
             ->allowLinkSchemes(['https', 'mailto'])
             ->allowRelativeLinks(false)
@@ -105,14 +117,11 @@ final readonly class TemplateContentPolicy
                 if (1 !== preg_match('#^https://[^\s]+$#', $value)) {
                     throw new \InvalidArgumentException('Synthetic URL value is invalid.');
                 }
-                $replacement = htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
-            } else {
-                $replacement = htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
             }
-            $html = preg_replace('/\{\{\s*'.preg_quote($field, '/').'\s*\}\}/', $replacement, $html) ?? $html;
+            $data[$field] = $value;
         }
 
-        return $html;
+        return TemplateFields::render($html, $data, true);
     }
 
     /** @return list<string> */
@@ -160,6 +169,9 @@ final readonly class TemplateContentPolicy
                 continue;
             }
             if (1 === preg_match('/^\{\{\s*(unsubscribe_url|view_in_browser_url|rsvp_url)\s*\}\}$/', $href)) {
+                if (str_contains($href, 'unsubscribe_url')) {
+                    $this->checkUnsubscribePresentation($anchor);
+                }
                 $links[] = $href;
                 continue;
             }
@@ -174,6 +186,54 @@ final readonly class TemplateContentPolicy
         }
 
         return array_values(array_unique($links));
+    }
+
+    private function checkUnsubscribePresentation(\DOMElement $anchor): void
+    {
+        foreach ($anchor->getElementsByTagName('*') as $child) {
+            if ($child->hasAttribute('style') || $child->hasAttribute('bgcolor')) {
+                throw new \InvalidArgumentException('Apply unsubscribe link formatting to the link itself.');
+            }
+        }
+        // The link has its own default foreground. Its background can come from an ancestor.
+        $ink = null;
+        $paper = null;
+        for ($node = $anchor; $node instanceof \DOMElement; $node = $node->parentNode) {
+            $style = $node->getAttribute('style');
+            if ($node === $anchor && 1 === preg_match('/(?:^|;)\s*color:(#[a-f0-9]{3,6});/i', $style, $match)) {
+                $ink = $match[1];
+            }
+            if (null === $paper) {
+                if (1 === preg_match('/(?:^|;)\s*background-color:(#[a-f0-9]{3,6});/i', $style, $match)) {
+                    $paper = $match[1];
+                } elseif ($node->hasAttribute('bgcolor')) {
+                    $paper = $node->getAttribute('bgcolor');
+                }
+            }
+        }
+        if (null === $ink && null === $paper) {
+            return;
+        }
+        $a = $this->luminance($ink ?? '#0000ee');
+        $b = $this->luminance($paper ?? '#ffffff');
+        if ((max($a, $b) + 0.05) / (min($a, $b) + 0.05) < 4.5) {
+            throw new \InvalidArgumentException('Choose a readable colour for the unsubscribe link against its background.');
+        }
+    }
+
+    private function luminance(string $hex): float
+    {
+        $hex = substr($hex, 1);
+        if (3 === \strlen($hex)) {
+            $hex = $hex[0].$hex[0].$hex[1].$hex[1].$hex[2].$hex[2];
+        }
+        $channels = array_map(static function (string $pair): float {
+            $v = hexdec($pair) / 255;
+
+            return $v <= 0.04045 ? $v / 12.92 : (($v + 0.055) / 1.055) ** 2.4;
+        }, str_split($hex, 2));
+
+        return 0.2126 * $channels[0] + 0.7152 * $channels[1] + 0.0722 * $channels[2];
     }
 
     private function images(string $html): void

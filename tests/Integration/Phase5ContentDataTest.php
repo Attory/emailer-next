@@ -161,9 +161,16 @@ final class Phase5ContentDataTest extends KernelTestCase
         $templateId = $templates->create($operator, 'Welcome', 'Hello {{ contact.first_name }}', 'Preview', '<p>Hello <strong>{{ contact.display_name }}</strong>. <a href="{{ unsubscribe_url }}">Unsubscribe</a></p>', 'Hello {{ contact.display_name }}');
         $first = $templates->versions($operator, $templateId)[0];
         $preview = $templates->preview($operator, $this->phase4String($first['id']));
+        foreach (['html_body', 'text_body'] as $part) {
+            self::assertSame(1, substr_count($this->phase4String($preview[$part]), 'https://example.test/r/synthetic/unsubscribe'));
+        }
         self::assertStringContainsString('Alex Example', $this->phase4String($preview['html_body']));
         self::assertStringNotContainsString('@', $this->phase4String($preview['html_body']));
-        $secondId = $templates->addVersion($operator, $templateId, 'Updated', '', '<p>Updated content</p>', 'Updated content');
+        $secondId = $templates->addVersion($operator, $templateId, 'Updated', '', '<p>Updated content</p>', 'Updated content. Unsubscribe: {{ unsubscribe_url }}');
+        $withFooter = $templates->preview($operator, $secondId);
+        foreach (['html_body', 'text_body'] as $part) {
+            self::assertSame(1, substr_count($this->phase4String($withFooter[$part]), 'https://example.test/r/synthetic/unsubscribe'));
+        }
         $templates->publish($operator, $templateId, $secondId);
         $versions = $templates->versions($operator, $templateId);
         self::assertCount(1, $versions);

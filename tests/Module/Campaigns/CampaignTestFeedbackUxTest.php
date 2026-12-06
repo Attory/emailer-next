@@ -62,7 +62,7 @@ final class CampaignTestFeedbackUxTest extends TestCase
         $this->templates = self::createStub(PublishedTemplateProvider::class);
         $this->templates->method('get')->willReturn(['id' => Identity::uuidV7(), 'subject' => 'Synthetic subject', 'preheader' => null, 'html' => '<p>Fixture</p>', 'text' => 'Fixture', 'merge_fields' => [], 'links' => [], 'content_sha256' => str_repeat('a', 64)]);
         $this->configuration = self::createStub(DeliveryConfiguration::class);
-        $this->configuration->method('current')->willReturn(['installation_id' => Identity::uuidV7(), 'sender_address' => 'sender@example.test', 'sender_name' => 'Fixture', 'reply_to' => null]);
+        $this->configuration->method('current')->willReturn(['installation_id' => Identity::uuidV7(), 'sender_address' => 'sender@example.test', 'sender_name' => 'Fixture', 'reply_to' => null, 'unsubscribe_footer' => 'Fixture preferences']);
         $this->gate = self::createStub(SendingGate::class);
     }
 
@@ -90,7 +90,9 @@ final class CampaignTestFeedbackUxTest extends TestCase
         $pendingResult = $manager->testResult($this->actor, $this->campaign, $id);
         self::assertSame('pending', $pendingResult['state']);
         $transport = $this->createMock(DeliveryTransport::class);
-        $transport->expects(self::once())->method('send')->with(self::callback(static fn (\App\Module\Delivery\Application\Contract\OutboundMessage $message): bool => 'requester@example.test' === $message->recipient))->willReturn('synthetic-receipt');
+        $transport->expects(self::once())->method('send')->with(self::callback(static fn (\App\Module\Delivery\Application\Contract\OutboundMessage $message): bool => 'requester@example.test' === $message->recipient
+            && 1 === substr_count($message->html, 'https://example.test/r/test-only/unsubscribe')
+            && 1 === substr_count($message->text, 'https://example.test/r/test-only/unsubscribe')))->willReturn('synthetic-receipt');
         $this->handler($transport)(new DeliverCampaignTest($id));
         $result = $manager->testResult($this->actor, $this->campaign, $id);
         self::assertSame('accepted', $result['state']);

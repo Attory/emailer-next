@@ -58,11 +58,11 @@ REGEX;
         self::assertStringContainsString('--version="$3"', $rehearsals);
         self::assertStringContainsString("' bash \"\$source_commit\" \"\$source_epoch\" \"\$target_version\"", $rehearsals);
         self::assertStringContainsString('target="$state_root/target-package/emailer-next-$target_version.zip"', $rehearsals);
-        self::assertStringContainsString('--minimum-source=1.3.13', $tooling);
-        self::assertStringContainsString('--supported-sources=1.3.13', $tooling);
-        self::assertStringContainsString('--minimum-schema=20261025000000', $tooling);
+        self::assertStringContainsString('--minimum-source=1.3.14', $tooling);
+        self::assertStringContainsString('--supported-sources=1.3.14', $tooling);
+        self::assertStringContainsString('--minimum-schema=20261206000000', $tooling);
         self::assertStringContainsString('--schema=20261206000000', $tooling);
-        self::assertStringContainsString('supported_source=1.3.13', $tooling);
+        self::assertStringContainsString('supported_source=1.3.14', $tooling);
         self::assertStringContainsString('EMAILER_UPDATE_SOURCE_VERSION="$supported_source"', $tooling);
         self::assertStringContainsString('build/artifact/bin/console" emailer:release:inspect', $tooling);
     }

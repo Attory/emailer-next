@@ -13,7 +13,10 @@ use App\Module\Delivery\Application\Contract\SendingGate;
 use App\Module\Delivery\Application\Message\DeliverCampaignTest;
 use App\Module\Suppression\Application\Contract\SuppressionLookup;
 use App\Module\Templates\Application\Contract\PublishedTemplateProvider;
+use App\Shared\DeliveryFooter;
 use App\Shared\Identity;
+use App\Shared\RecipientGreeting;
+use App\Shared\TemplateFields;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
@@ -82,15 +85,11 @@ final readonly class DeliverCampaignTestHandler
             }
             $values = ['contact.first_name' => 'Test', 'contact.display_name' => 'Test Recipient', 'campaign.name' => $row['name'], 'unsubscribe_url' => 'https://example.test/r/test-only/unsubscribe', 'view_in_browser_url' => 'https://example.test/r/test-only/view', 'rsvp_url' => 1 === (int) $row['rsvp_enabled'] ? 'https://example.test/r/test-only/rsvp' : ''];
             $values['recipient.first_name'] = $values['contact.first_name'];
+            $values['recipient.greeting'] = RecipientGreeting::english($values['contact.first_name']);
             $values['recipient.display_name'] = $values['contact.display_name'];
-            $render = static function (string $content, bool $html) use ($values): string {
-                foreach ($values as $field => $value) {
-                    $content = preg_replace('/\{\{\s*'.preg_quote($field, '/').'\s*\}\}/', $html ? htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8') : $value, $content) ?? $content;
-                }
-
-                return $content;
-            };
-            $outbound = new OutboundMessage($row['recipient_address'], $configuration['sender_address'], $configuration['sender_name'], $configuration['reply_to'], $render($template['subject'], false), $render($template['html'], true), $render($template['text'], false), hash_hmac('sha256', 'test\0'.$message->testDeliveryId, $configuration['installation_id']).'@emailer-next.invalid');
+            $render = static fn (string $content, bool $html): string => TemplateFields::render($content, $values, $html);
+            [$html, $text] = DeliveryFooter::append($template['html'], $template['text'], $render($template['html'], true), $render($template['text'], false), $configuration['unsubscribe_footer'], $values['unsubscribe_url']);
+            $outbound = new OutboundMessage($row['recipient_address'], $configuration['sender_address'], $configuration['sender_name'], $configuration['reply_to'], $render($template['subject'], false), $html, $text, hash_hmac('sha256', 'test\0'.$message->testDeliveryId, $configuration['installation_id']).'@emailer-next.invalid');
             $transportInvoked = true;
             $this->transport->send($outbound);
             $this->connection->update('campaign_test_delivery', ['state' => 'accepted', 'accepted_at' => Identity::now()], ['id' => $message->testDeliveryId, 'state' => 'processing']);
