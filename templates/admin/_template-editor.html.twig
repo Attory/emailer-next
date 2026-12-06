@@ -30,6 +30,11 @@
         <label>Preheader <input name="preheader" value="{{ editor.values.preheader }}" maxlength="200"></label>
         <div class="template-html-import"><label>Import an HTML file <input type="file" accept="text/html,.html,.htm" data-template-import-file></label><button type="button" class="secondary" data-template-import>Import HTML into this draft</button><p class="field-hint">UTF-8 HTML up to 200 KB. Import replaces only the HTML field after confirmation; your name, subject, preheader and plain text are kept. It does not save or publish.</p></div>
         <label>HTML <textarea name="html_body" maxlength="200000" rows="14" required>{{ editor.values.html_body }}</textarea></label>
+        <details class="field-hint">
+            <summary>Interactive call-to-action link</summary>
+            <p>Add <code>class="emailer-cta"</code> to an HTTPS link. Emailer adds a violet hover state and a keyboard-focus outline. Set the resting colours and spacing inline for mail clients that skip interactive styles.</p>
+            <code>{{ '<a class="emailer-cta" href="https://example.org/" style="display:inline-block;background-color:#124ca2;color:#fff;padding:10px 16px;text-decoration:none;border-radius:6px">Find out more</a>' }}</code>
+        </details>
         <label>Plain text (optional; generated when blank) <textarea name="text_body" maxlength="100000" rows="8">{{ editor.values.text_body }}</textarea></label>
     </fieldset>
     <aside class="panel template-placeholder-help" aria-labelledby="placeholder-heading">

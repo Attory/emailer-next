@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Templates\Presentation\Http;
 
 use App\Module\Identity\Application\Contract\AdministrativeActor;
+use App\Module\Templates\Application\SyntheticPreviewPolicy;
 use App\Module\Templates\Application\TemplateAssetManager;
 use App\Module\Templates\Application\TemplateManager;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -22,6 +23,7 @@ final class TemplatesController extends AbstractController
         private readonly TemplateManager $templates,
         private readonly TemplateAssetManager $assets,
         private readonly CsrfTokenManagerInterface $tokens,
+        private readonly SyntheticPreviewPolicy $previewPolicy,
     ) {
     }
 
@@ -162,7 +164,7 @@ final class TemplatesController extends AbstractController
         try {
             $preview = $this->templates->previewDraft($this->user(), $subject, $preheader, $html, $text);
 
-            return $this->render('admin/template-preview.html.twig', ['preview' => $preview], new Response(headers: ['Cache-Control' => 'private, no-store']));
+            return $this->previewResponse($preview);
         } catch (\InvalidArgumentException $exception) {
             return $this->render('admin/template-preview.html.twig', ['error' => TemplateEditorMessages::save($exception)], new Response(status: Response::HTTP_UNPROCESSABLE_ENTITY, headers: ['Cache-Control' => 'private, no-store']));
         }
@@ -171,7 +173,18 @@ final class TemplatesController extends AbstractController
     #[Route('/versions/{versionId}/preview', name: 'admin_template_preview', requirements: ['versionId' => '[0-9a-f-]{36}'], methods: ['GET', 'HEAD'])]
     public function preview(string $versionId): Response
     {
-        return $this->render('admin/template-preview.html.twig', ['preview' => $this->templates->preview($this->user(), $versionId)]);
+        return $this->previewResponse($this->templates->preview($this->user(), $versionId));
+    }
+
+    /** @param array<string, mixed> $preview */
+    private function previewResponse(array $preview): Response
+    {
+        $html = $preview['html_body'];
+        if (!\is_string($html)) {
+            throw new \UnexpectedValueException('Template preview HTML is invalid.');
+        }
+
+        return $this->render('admin/template-preview.html.twig', ['preview' => $preview] + $this->previewPolicy->canvas($html), new Response(headers: ['Cache-Control' => 'private, no-store']));
     }
 
     #[Route('/versions/{versionId}/test', name: 'admin_template_test', requirements: ['versionId' => '[0-9a-f-]{36}'], methods: ['POST'])]

@@ -18,6 +18,7 @@ use App\Module\Identity\Application\AuthorizationService;
 use App\Module\Identity\Application\RoutePolicyRegistry;
 use App\Module\Identity\Presentation\Http\SecurityHeadersSubscriber;
 use App\Module\Secrets\Application\Contract\MasterKey;
+use App\Module\Templates\Application\SyntheticPreviewPolicy;
 use App\Shared\MaintenanceOperationLock;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
@@ -115,7 +116,7 @@ final class AppearanceBackupIntegrationTest extends TestCase
         self::assertSame('image/png', $response->headers->get('Content-Type'));
         $request = Request::create('https://emailer.example.test/admin/appearance/logo.png');
         $request->attributes->set('_route', 'admin_appearance_logo');
-        (new SecurityHeadersSubscriber())->harden(new ResponseEvent(self::createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST, $response));
+        (new SecurityHeadersSubscriber(new SyntheticPreviewPolicy('https://emailer.example.test')))->harden(new ResponseEvent(self::createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST, $response));
         self::assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
         self::assertSame('nosniff', $response->headers->get('X-Content-Type-Options'));
         self::assertStringContainsString("object-src 'none'", (string) $response->headers->get('Content-Security-Policy'));

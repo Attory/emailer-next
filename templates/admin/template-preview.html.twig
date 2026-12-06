@@ -13,7 +13,7 @@
             <label>Prepared HTML <textarea readonly rows="6">{{ preview.prepared_html }}</textarea></label>
         </details>
     {% endif %}
-    {% set canvas %}<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src-attr 'unsafe-inline'; form-action 'none'; base-uri 'none'"><title>Email preview</title></head><body><main>{{ preview.html_body|raw }}</main></body></html>{% endset %}
+    {% set canvas %}<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src {{ canvas_image_source }}; style-src {{ canvas_style_source }}; style-src-attr 'unsafe-inline'; form-action 'none'; base-uri 'none'"><title>Email preview</title>{{ canvas_style|raw }}</head><body><main>{{ canvas_html|raw }}</main></body></html>{% endset %}
     <iframe class="template-email-preview" data-email-canvas title="Sanitized synthetic HTML preview" sandbox="" referrerpolicy="no-referrer" srcdoc="{{ canvas|e('html_attr') }}"></iframe>
     <h2>Plain text</h2><pre>{{ preview.text_body }}</pre>
     <p>No contact record or live recipient data was used.</p>

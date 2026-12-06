@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Module\Templates\Application;
 
+use App\Shared\EmailCta;
+use App\Shared\ManagedTemplateImages;
 use App\Shared\TemplateFields;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
@@ -62,7 +64,7 @@ final readonly class TemplateContentPolicy
             ->allowElement('tr')
             ->allowElement('th', ['colspan', 'rowspan'])
             ->allowElement('td', ['colspan', 'rowspan'])
-            ->allowElement('a', ['href', 'title'])
+            ->allowElement('a', ['href', 'title', 'class'])
             ->allowElement('img', ['src', 'alt', 'width', 'height'])
             ->allowAttribute('style', EmailPresentation::STYLE_ELEMENTS)
             ->withAttributeSanitizer(new EmailPresentation())
@@ -151,7 +153,8 @@ final readonly class TemplateContentPolicy
         }
         $tag = 1 === preg_match('/\A[a-z0-9-]{1,40}\z/', $tag) ? $tag : 'element';
         $where = ' on <'.$tag.'> (line '.$node->getLineNo().').';
-        if ($node->hasAttribute('class') && '' !== trim($node->getAttribute('class'))) {
+        $class = trim($node->getAttribute('class'));
+        if ('' !== $class && ('a' !== $tag || EmailCta::CLASS_NAME !== $class)) {
             yield ['removed', 'Removed a CSS class'.$where];
         }
         $style = $node->getAttribute('style');
@@ -323,7 +326,7 @@ final readonly class TemplateContentPolicy
     private function images(\DOMDocument $document): void
     {
         foreach ($document->getElementsByTagName('img') as $image) {
-            if (1 !== preg_match('#^/template-assets/[a-f0-9]{48}\.(?:jpg|png|webp)$#', $image->getAttribute('src'))) {
+            if (!ManagedTemplateImages::isManagedPath($image->getAttribute('src'))) {
                 throw new \InvalidArgumentException('Template image source is invalid.');
             }
         }
