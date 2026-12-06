@@ -183,6 +183,7 @@ final class TemplatesController extends AbstractController
         if (!\is_string($html)) {
             throw new \UnexpectedValueException('Template preview HTML is invalid.');
         }
+
         return $this->render('admin/template-preview.html.twig', ['preview' => $preview] + $this->previewPolicy->canvas($html), new Response(headers: ['Cache-Control' => 'private, no-store']));
     }
 
