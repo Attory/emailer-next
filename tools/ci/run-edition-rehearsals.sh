@@ -17,9 +17,11 @@ target_version="$(awk '
     printf 'Expected exactly one canonical emailer.app_version in config/services.yaml.\n' >&2
     exit 1
 }
-# Native maintenance packages accept only their signed immediate predecessor.
+# Native maintenance packages accept their explicitly supported signed predecessors.
+additional_maintenance_source=
 case "$target_version" in
     1.3.13) maintenance_source=1.3.12; maintenance_commit=9c4a718eafabf287c2b9576990885bba838e2a8c ;;
+    1.3.16) maintenance_source=1.3.14; maintenance_commit=27464d057ba2da49d993e6fa19aa5f0acaf6335d; additional_maintenance_source=1.3.15 ;;
     1.3.15) maintenance_source=1.3.14; maintenance_commit=27464d057ba2da49d993e6fa19aa5f0acaf6335d ;;
     1.3.14) maintenance_source=1.3.13; maintenance_commit=963c3050a0ac7c2fa022b761136cf65cc7c7abfb ;;
     *) maintenance_source=; maintenance_commit= ;;
@@ -106,15 +108,17 @@ fi
 source_commit="$(git rev-parse HEAD)"
 source_epoch="$(git show -s --format=%ct HEAD)"
 supported_sources=${maintenance_source:-1.0.6,1.1.0,1.2.1,1.2.2,1.3.0,1.3.1,1.3.2,1.3.3,1.3.4,1.3.5}
+if [ -n "$additional_maintenance_source" ]; then supported_sources="$supported_sources,$additional_maintenance_source"; fi
 minimum_source=${maintenance_source:-1.0.6}
 minimum_schema=20261015000000
 target_schema=20261025000000
-if [ "$target_version" = 1.3.14 ] || [ "$target_version" = 1.3.15 ]; then target_schema=20261206000000; fi
+if [ "$target_version" = 1.3.14 ] || [ "$target_version" = 1.3.15 ] || [ "$target_version" = 1.3.16 ]; then target_schema=20261206000000; fi
 historical_versions=(105 106 110 121 122 130 131 132 133 134 135)
 if [ -n "$maintenance_source" ]; then
     minimum_schema=20261025000000
     if [ "$maintenance_source" = 1.3.14 ]; then minimum_schema=20261206000000; fi
     historical_versions=(105 106 maintenance)
+    if [ -n "$additional_maintenance_source" ]; then historical_versions+=(maintenance-additional); fi
 fi
 # Runtime identities always match the source tree: never relabel HEAD as1.0.6.
 docker run --rm --user root --network none -v "$project_root:/tools:ro" -v "$state_root:/rehearsals" "$app_image" bash -euc '
@@ -124,8 +128,10 @@ docker run --rm --user root --network none -v "$project_root:/tools:ro" -v "$sta
     php /tools/tools/release/build-package.php --artifact=/tools/build/artifact --output=/rehearsals/target-package --version="$3" --source="$1" --minimum-source="$4" --supported-sources="$5" --minimum-schema="$6" --schema="$7" --rollback-schema-compatible=false --signing-key=/rehearsals/test-keys/signing.key --source-date-epoch="$2" >/dev/null
 ' bash "$source_commit" "$source_epoch" "$target_version" "$minimum_source" "$supported_sources" "$minimum_schema" "$target_schema"
 for version in "${historical_versions[@]}"; do
+    historical_release="$maintenance_source"
     case "$version" in
         maintenance) historical_commit="$maintenance_commit" ;;
+        maintenance-additional) historical_commit=b46c6251084f81f57694e728d893f538a446c89d; historical_release="$additional_maintenance_source" ;;
         105) historical_commit=3927f17d73190b9e99861a8e3b34b572226665a1 ;;
         106) historical_commit=e522f8ae007c4232b170f4717247378c4b897863 ;;
         110) historical_commit=171d6aa658e3aca77c60fb9c7803303d8f4788cd ;;
@@ -139,7 +145,7 @@ for version in "${historical_versions[@]}"; do
         132) historical_commit=2a8603f460aa2326faa79c570b5e52782c3a1bb6 ;;
     esac
     mkdir -p "$state_root/source$version" "$state_root/native$version-package"
-    if [ "$version" = maintenance ]; then
+    if [[ "$version" == maintenance* ]]; then
         # The current runtime source footer derives from the real predecessor HEAD.
         git -C "$state_root/source$version" init --quiet
         git -C "$state_root/source$version" fetch --quiet --depth=1 "file://$project_root" "$historical_commit"
@@ -163,9 +169,9 @@ for version in "${historical_versions[@]}"; do
     docker run --rm --user root --network none -v "$project_root:/tools:ro" -v "$state_root:/rehearsals" "$app_image" bash -euc '
         export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0="/rehearsals/source$1"
         bash "/rehearsals/source$1/tools/artifact/build.sh" >"/rehearsals/native$1-build.log" 2>&1 || { tail -n100 "/rehearsals/native$1-build.log"; exit 1; }
-        if [ "$1" = maintenance ]; then release="$4"; schema=20261025000000; if [ "$release" = 1.3.14 ]; then schema=20261206000000; fi; elif [ "$1" = 105 ]; then release=1.0.5; schema=20261013000000; elif [ "$1" = 106 ]; then release=1.0.6; schema=20261015000000; elif [ "$1" = 110 ]; then release=1.1.0; schema=20261015000000; elif [ "$1" = 121 ]; then release=1.2.1; schema=20261015000000; elif [ "$1" = 122 ]; then release=1.2.2; schema=20261015000000; elif [ "$1" = 130 ]; then release=1.3.0; schema=20261015000000; elif [ "$1" = 131 ]; then release=1.3.1; schema=20261015000000; elif [ "$1" = 133 ]; then release=1.3.3; schema=20261025000000; elif [ "$1" = 135 ]; then release=1.3.5; schema=20261025000000; elif [ "$1" = 134 ]; then release=1.3.4; schema=20261025000000; else release=1.3.2; schema=20261015000000; fi
+        if [[ "$1" == maintenance* ]]; then release="$4"; schema=20261025000000; if [ "$release" = 1.3.14 ] || [ "$release" = 1.3.15 ]; then schema=20261206000000; fi; elif [ "$1" = 105 ]; then release=1.0.5; schema=20261013000000; elif [ "$1" = 106 ]; then release=1.0.6; schema=20261015000000; elif [ "$1" = 110 ]; then release=1.1.0; schema=20261015000000; elif [ "$1" = 121 ]; then release=1.2.1; schema=20261015000000; elif [ "$1" = 122 ]; then release=1.2.2; schema=20261015000000; elif [ "$1" = 130 ]; then release=1.3.0; schema=20261015000000; elif [ "$1" = 131 ]; then release=1.3.1; schema=20261015000000; elif [ "$1" = 133 ]; then release=1.3.3; schema=20261025000000; elif [ "$1" = 135 ]; then release=1.3.5; schema=20261025000000; elif [ "$1" = 134 ]; then release=1.3.4; schema=20261025000000; else release=1.3.2; schema=20261015000000; fi
         php /tools/tools/release/build-package.php --artifact="/rehearsals/source$1/build/artifact" --output="/rehearsals/native$1-package" --version="$release" --source="$2" --minimum-source=1.0.5 --supported-sources=1.0.5 --minimum-schema=20261013000000 --schema="$schema" --rollback-schema-compatible=false --signing-key=/rehearsals/test-keys/signing.key --source-date-epoch="$3" >/dev/null
-    ' bash "$version" "$historical_commit" "$source_epoch" "$maintenance_source"
+    ' bash "$version" "$historical_commit" "$source_epoch" "$historical_release"
     cp "$state_root/target-package/ripe.pub" "$state_root/native$version-package/ripe.pub"
 done
 export EMAILER_REHEARSAL_NETWORK="$network"
@@ -194,6 +200,11 @@ if [ -n "$maintenance_source" ]; then
     for phase in journal preparing; do
         rehearse env EMAILER_REHEARSAL_NATIVE_SOURCE="$maintenance_source" EMAILER_REHEARSAL_NATIVE_INTERRUPT="$phase" bash tools/upgrade/run-native-update-rehearsal.sh "$target" "$key" "$predecessor" "$state_root" "$source_commit"
     done
+    if [ -n "$additional_maintenance_source" ]; then
+        predecessor="$state_root/nativemaintenance-additional-package/emailer-next-$additional_maintenance_source.zip"
+        rehearse env EMAILER_REHEARSAL_NATIVE_SOURCE="$additional_maintenance_source" bash tools/upgrade/run-native-update-rehearsal.sh "$target" "$key" "$predecessor" "$state_root" "$source_commit"
+        rehearse env EMAILER_REHEARSAL_NATIVE_SOURCE="$additional_maintenance_source" EMAILER_REHEARSAL_NATIVE_FAULT=1 bash tools/upgrade/run-native-update-rehearsal.sh "$target" "$key" "$predecessor" "$state_root" "$source_commit"
+    fi
     printf 'Historical recovery and the supported native maintenance update rehearsals passed.\n'
     exit 0
 fi

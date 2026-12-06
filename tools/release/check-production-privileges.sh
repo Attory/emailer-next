@@ -44,7 +44,7 @@ php "$project_root/tools/release/build-package.php" \
     --version=${EMAILER_REHEARSAL_TARGET_VERSION} \
     --source="$(git -C "$project_root" rev-parse HEAD)" \
     --minimum-source=1.3.14 \
-    --supported-sources=1.3.14 \
+    --supported-sources=1.3.14,1.3.15 \
     --minimum-schema=20261206000000 \
     --schema=20261206000000 \
     --rollback-schema-compatible=false \
